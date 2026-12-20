@@ -19,6 +19,7 @@ import digest_push
 import event_merge
 import fetch_state
 import gnews_decoder
+import profile_code
 import stale_guard
 
 GOLDEN = Path(__file__).with_name("data") / "golden_fetch_all.json"
@@ -66,7 +67,6 @@ def test_a2_windows_share_queries_that_already_cover_them(make_ns, net):
     assert by_site["b.example"] == [1, 1]    # when:1d 在 48h 下被改写 → 确实是两个 URL
 
 
-@pytest.mark.xfail(strict=True, reason="任务 3 实现 refresh_sources 后去掉")
 def test_a3_refresh_leaves_other_users_sources_cached(make_ns, net, monkeypatch):
     a, b = make_ns(), make_ns()
     mine, theirs = [src(1), src(2)], [src(2), src(3)]
@@ -176,6 +176,76 @@ def test_403_falls_back_to_reader_ua_and_is_cached(make_ns, net):
     for _ in range(2):
         assert ns["fetch_one"](src(1), 24)[1]["ok"]
     assert net.total == 2                                   # 浏览器 UA + 阅读器 UA,第二轮全命中
+
+
+# ---------------------------------------------------------------- 手动刷新与启停源
+
+def test_refresh_wait_boundaries(head_ns):
+    wait = head_ns["refresh_wait"]
+    assert wait(None, 1000) == 0
+    assert wait(1000, 1000) == 300
+    assert wait(1000, 1299.5) == 1
+    assert wait(1000, 1300) == 0
+
+
+def test_refresh_skips_urls_fetched_within_5_minutes(make_ns, net, monkeypatch):
+    t = _clock(monkeypatch)
+    ns, old, fresh = make_ns(), src("old"), src("fresh")
+    ns["fetch_all"](json.dumps([old]), 24, "p")
+    t[0] += 200
+    ns["fetch_all"](json.dumps([fresh]), 24, "p")           # 别人刚抓过的源
+    t[0] += 100                                             # old=300s, fresh=100s
+    both = [old, fresh]
+    ns["refresh_sources"](both, 24, "p")
+    ns["fetch_all"](json.dumps(both), 24, "p")
+    assert net.calls[old["value"]] == 2
+    assert net.calls[fresh["value"]] == 1
+
+
+def test_no_site_wide_cache_clear_left():
+    code = (Path(digest_push.APP)).read_text(encoding="utf-8")
+    calls = [ln for ln in code.splitlines() if ln.strip() == "st.cache_data.clear()"]
+    assert not calls
+
+
+@pytest.fixture
+def app(net):
+    """完整页面(p3 配置码 = 零落盘),网络全部 mock。"""
+    from streamlit.testing.v1 import AppTest
+    code = profile_code.encode({"regions": ["cn-eu"], "domains": ["trade-tariff"],
+                                "source_types": ["gov"], "background": False})
+    at = AppTest.from_file(str(digest_push.APP), default_timeout=60)
+    at.query_params["profile"] = code
+    at.run()
+    assert not at.exception, at.exception
+    assert net.total > 1
+    return at
+
+
+def test_refresh_button_works_once_then_cools_down(app, net, monkeypatch):
+    first = net.total
+    assert app.button(key="refresh").label == "🔄 刷新"
+    base = fetch_state.now()
+    t = [base + 301]
+    monkeypatch.setattr(fetch_state, "now", lambda: t[0])
+    app.button(key="refresh").click().run()
+    assert not app.exception
+    assert net.total == 2 * first
+    assert app.button(key="refresh").label == "🔄 5:00 后可刷新"
+    t[0] += 299
+    app.button(key="refresh").click().run()                 # 冷却期内:不重抓
+    assert net.total == 2 * first
+    t[0] += 1                                               # 到点后第一次点击就生效(文字变了也不丢)
+    app.button(key="refresh").click().run()
+    assert net.total == 3 * first
+
+
+def test_toggling_a_source_refetches_nothing(app, net):
+    before = net.total
+    box = next(c for c in app.sidebar.checkbox if str(c.key).startswith("en_") and c.value)
+    box.uncheck().run()
+    assert not app.exception
+    assert net.total == before
 
 
 # ---------------------------------------------------------------- 早报脚本(剥掉缓存装饰器运行)

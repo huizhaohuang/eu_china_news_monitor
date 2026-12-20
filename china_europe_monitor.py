@@ -79,6 +79,8 @@ RAW_TTL = 600                    # 原始响应按 URL 全站共享的秒数;上
 # 注册表+默认台在所有时间窗下合计最多 538 个不同 URL,600 装得下、不会互相挤掉;
 # 平均每条要超过约 333KB 才会到 200MB
 RAW_MAX_ENTRIES = 600
+REFRESH_COOLDOWN = 300           # 每个会话两次手动刷新的最短间隔(秒)
+REFRESH_MIN_AGE = 300            # 全站 5 分钟内刚抓过的 URL,手动刷新不重抓(防多人轮流刷新)
 MAX_WORKERS = 12
 PER_SOURCE_CAP = 80              # max items kept per source per fetch
 
@@ -1289,6 +1291,25 @@ def fetch_all(sources_json: str, hours: int, taxo_fp: str = "default") -> tuple[
     return clusters, health, len(unique)
 
 
+def refresh_wait(last: float | None, now: float) -> int:
+    """距离本会话下次可手动刷新的剩余秒数;0 = 现在可刷新。"""
+    return 0 if last is None else max(0, math.ceil(last + REFRESH_COOLDOWN - now))
+
+
+def refresh_sources(sources: list[dict], hours: int, taxo_fp: str) -> None:
+    """手动刷新:只清本人启用源里够旧的原始响应 + 本人这一份聚类结果。
+
+    绝不用 st.cache_data.clear():那会把全站所有人的缓存一起清掉。"""
+    for s in sources:
+        if not s.get("enabled", True):
+            continue
+        url = _source_url(s, hours)
+        age = fetch_state.seconds_since_success(url)
+        if age is not None and age >= REFRESH_MIN_AGE:
+            _fetch_raw.clear(url)
+    fetch_all.clear(json.dumps(sources), hours, taxo_fp)
+
+
 # ---------------------------------------------------------------------------
 # 4. 早报摘要导出(Markdown,按主题分组)
 # ---------------------------------------------------------------------------
@@ -1418,8 +1439,12 @@ with st.sidebar:
     search = st.text_input(i18n.t("search"), placeholder="BYD、Nexperia、seltene Erden …")
     c1, c2 = st.columns(2)
     with c1:
-        if st.button(i18n.t("refresh"), use_container_width=True):
-            st.cache_data.clear()
+        # 冷却期内不置灰:Streamlit 不会自己重绘,置灰后到点也不会恢复
+        _wait = refresh_wait(st.session_state.get("last_refresh"), fetch_state.now())
+        _label = i18n.t("refresh_wait", t=f"{_wait // 60}:{_wait % 60:02d}") if _wait else i18n.t("refresh")
+        if st.button(_label, key="refresh", use_container_width=True) and not _wait:
+            st.session_state["last_refresh"] = fetch_state.now()
+            refresh_sources(st.session_state.sources, hours, TAXONOMY_FP)
             st.rerun()
     with c2:
         digest_clicked = st.button(i18n.t("digest_btn"), use_container_width=True)
@@ -1454,7 +1479,6 @@ with st.sidebar:
                     if new_state != src.get("enabled", True):
                         src["enabled"] = new_state
                         save_sources(st.session_state.sources)
-                        st.cache_data.clear()
                         st.rerun()
                 with c2:
                     if st.button("✕", key=f"del_{skey}", help=i18n.t("src_del_help")):
@@ -1462,7 +1486,6 @@ with st.sidebar:
     if to_delete is not None:
         st.session_state.sources.pop(to_delete)
         save_sources(st.session_state.sources)
-        st.cache_data.clear()
         st.rerun()
 
     # --- 添加新源 ---
@@ -1501,7 +1524,6 @@ with st.sidebar:
                         entry["gnews_locale"] = new_locale
                     st.session_state.sources.append(entry)
                     save_sources(st.session_state.sources)
-                    st.cache_data.clear()
                     # st.rerun() 会吞掉本次的 st.success → 用 flag 留到下一轮显示
                     st.session_state["add_ok_msg"] = True
                     st.session_state["add_ok_msg_text"] = f"已添加: {msg}"
