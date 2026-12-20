@@ -248,6 +248,43 @@ def test_toggling_a_source_refetches_nothing(app, net):
     assert net.total == before
 
 
+# ---------------------------------------------------------------- 请求计数器
+
+def test_counter_counts_real_requests_only(make_ns, net, monkeypatch):
+    t = _clock(monkeypatch)
+    net.handler = lambda url, headers: (Resp(b"", 403) if "Mozilla" in headers["User-Agent"]
+                                        and url.endswith("/1") else FakeNet._default(url, headers))
+    ns = make_ns()
+    for s in (src(1), src(2), src(1), src(2)):              # 后两次命中缓存
+        ns["fetch_one"](s, 24)
+    assert fetch_state.stats() == {"requests": 3, "urls": 2, "ua_retries": 1}
+    assert net.total == 3
+    t[0] += 600                                             # 滚出窗口
+    assert fetch_state.stats() == {"requests": 0, "urls": 0, "ua_retries": 0}
+
+
+def test_a5_five_profiles_stay_within_unique_source_count(make_ns, net):
+    """A5 的离线替代:真实注册表上的 5 个不同档案连续访问(网络 mock)。"""
+    expected, naive = set(), 0
+    for domains in (["trade-tariff"], ["semiconductor"], ["ai"], ["diplomacy"], ["trade-tariff", "ai"]):
+        ns = make_ns()
+        sources, _ = ns["apply_packs_config"]({
+            "regions": ["cn-eu"], "domains": domains, "source_types": ["gov", "industry", "thinktank"],
+            "background": True, "keywords": [], "entities": []})
+        ns["fetch_all"](json.dumps(sources), 24, ns["TAXONOMY_FP"])
+        urls = {ns["_source_url"](s, 24) for s in sources if s.get("enabled", True)}
+        expected |= urls
+        naive += len(urls)
+    assert naive > 2 * len(expected)                        # 档案确实大量重叠,测试才有意义
+    assert set(net.calls) == expected
+    assert fetch_state.stats() == {"requests": len(expected), "urls": len(expected), "ua_retries": 0}
+
+
+def test_sidebar_shows_counter(app, net):
+    line = next(c.value for c in app.sidebar.caption if c.value.startswith("📶"))
+    assert line == f"📶 近 10 分钟全站抓取请求 {net.total} 次 · 去重源 {net.total} 个 · 403 重试 0 次"
+
+
 # ---------------------------------------------------------------- 早报脚本(剥掉缓存装饰器运行)
 
 def test_digest_retry_really_refetches_after_total_failure(net, monkeypatch, tmp_path):

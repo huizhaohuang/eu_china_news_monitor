@@ -1,4 +1,4 @@
-"""源抓取的进程内共享状态:失败负缓存 + 每个 URL 的上次成功时间。
+"""源抓取的进程内共享状态:失败负缓存 + 每个 URL 的上次成功时间 + 请求计数。
 
 为什么单独成模块:Streamlit 每次 rerun 都把主脚本从头执行一遍,主脚本里的
 模块级变量随之重置、也不跨会话共享;被 import 的模块只加载一次,状态才真正全站共享
@@ -12,12 +12,15 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 
 FAIL_TTL = 60.0          # 失败记 60 秒:够挡住并发重试,又不会把一次超时锁死 10 分钟
+COUNT_WINDOW = 600.0     # 请求计数的滚动窗口(秒)
 
 _lock = threading.Lock()
 _failed: dict[str, tuple[float, str]] = {}   # url -> (失败时刻, 错误文案)
 _fetched_at: dict[str, float] = {}           # url -> 上次成功时刻
+_requests: deque[tuple[float, str, bool]] = deque()   # (时刻, url, 是否 403 换 UA 的重试)
 
 
 class FetchFailed(Exception):
@@ -56,6 +59,27 @@ def seconds_since_success(url: str) -> float | None:
     return None if t is None else now() - t
 
 
+def count_request(url: str, ua_retry: bool = False) -> None:
+    """每次真正出网时调用一次(缓存命中不经过这里)。"""
+    with _lock:
+        _requests.append((now(), url, ua_retry))
+        _prune()
+
+
+def _prune() -> None:
+    cutoff = now() - COUNT_WINDOW
+    while _requests and _requests[0][0] <= cutoff:
+        _requests.popleft()
+
+
+def stats() -> dict:
+    """最近 10 分钟全站的源抓取请求。只给数字,不给 URL(微信实例主机名不得上页面)。"""
+    with _lock:
+        _prune()
+        return {"requests": len(_requests), "urls": len({u for _, u, _ in _requests}),
+                "ua_retries": sum(retry for _, _, retry in _requests)}
+
+
 def clear_failures() -> None:
     """忘掉所有失败记录(早报脚本等网络就绪后的整体重试用)。"""
     with _lock:
@@ -67,3 +91,4 @@ def reset() -> None:
     with _lock:
         _failed.clear()
         _fetched_at.clear()
+        _requests.clear()

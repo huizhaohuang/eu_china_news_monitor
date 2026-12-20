@@ -881,8 +881,10 @@ def _tokens(title: str) -> frozenset[str]:
 
 def _http_get(url: str) -> requests.Response:
     """源抓取的唯一出网口。403 时换阅读器 UA 再试一次(实测 DIW 封浏览器 UA、放行阅读器 UA)。"""
+    fetch_state.count_request(url)
     resp = requests.get(url, headers=UA, timeout=FETCH_TIMEOUT)
     if resp.status_code == 403:
+        fetch_state.count_request(url, ua_retry=True)
         resp = requests.get(url, headers=READER_UA, timeout=FETCH_TIMEOUT)
     return resp
 
@@ -1542,6 +1544,7 @@ with st.sidebar:
             dot = "🟢" if h["ok"] else "🔴"
             line = f"{dot} {h['name']} — {h['kept']}/{h['total']}条 · {h['secs']}s"
             st.caption(line if h["ok"] else f"{line}\n{h['error']}")
+        st.caption(i18n.t("request_stats", **fetch_state.stats()))
         try:
             import gnews_decoder
             _ds = gnews_decoder.stats()

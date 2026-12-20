@@ -35,6 +35,8 @@ _TR: dict[str, tuple[str, str]] = {
                        "Customize your monitor → 🎯 entry above"),
     "fetch_status_ok": ("📡 抓取状态 🟢 全部正常", "📡 Fetch status 🟢 all OK"),
     "fetch_status_bad": ("📡 抓取状态 🔴 {n} 个源失败", "📡 Fetch status 🔴 {n} source(s) failing"),
+    "request_stats": ("📶 近 10 分钟全站抓取请求 {requests} 次 · 去重源 {urls} 个 · 403 重试 {ua_retries} 次",
+                      "📶 Site-wide feed requests, last 10 min: {requests} · unique feeds {urls} · 403 retries {ua_retries}"),
     "decode_stats": ("🔗 链接解码缓存 {cached} 条 · 熔断 {trips} 次{cd}",
                      "🔗 Link-decode cache {cached} · breaker trips {trips}{cd}"),
     "decode_cooldown": (" · 熔断冷却 {m}min", " · cooling down {m}min"),
