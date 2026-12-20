@@ -5,6 +5,9 @@
 """
 
 import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -12,7 +15,9 @@ import requests
 import streamlit as st
 from fake_feeds import FakeNet, Resp, rss, src
 
+import digest_push
 import event_merge
+import fetch_state
 import gnews_decoder
 import stale_guard
 
@@ -23,11 +28,13 @@ GOLDEN = Path(__file__).with_name("data") / "golden_fetch_all.json"
 def _isolated(monkeypatch):
     """每个测试从空缓存开始;抓取之外的三个联网口(解码/核验/LLM)全部堵死。"""
     st.cache_data.clear()
+    fetch_state.reset()
     monkeypatch.setattr(gnews_decoder, "resolve_batch", lambda urls, **k: {})
     monkeypatch.setattr(stale_guard, "filter_stale", lambda items, cutoff: (items, 0))
     monkeypatch.setattr(event_merge, "_call_llm", lambda pairs: [False] * len(pairs))
     yield
     st.cache_data.clear()
+    fetch_state.reset()
 
 
 @pytest.fixture
@@ -39,7 +46,6 @@ def net(monkeypatch):
 
 # ---------------------------------------------------------------- 验收标准 A1–A4
 
-@pytest.mark.xfail(strict=True, reason="任务 2 实现 _fetch_raw 后去掉")
 def test_a1_overlapping_profiles_fetch_each_url_once(make_ns, net):
     a, b = make_ns(), make_ns()
     a["fetch_all"](json.dumps([src(i) for i in range(10)]), 24, "profile-a")
@@ -49,7 +55,6 @@ def test_a1_overlapping_profiles_fetch_each_url_once(make_ns, net):
     assert set(net.calls.values()) == {1}, net.calls
 
 
-@pytest.mark.xfail(strict=True, reason="任务 2 实现 _fetch_raw 后去掉")
 def test_a2_windows_share_queries_that_already_cover_them(make_ns, net):
     wide = src("w", type="gnews", value="site:a.example China when:2d")
     narrow = src("n", type="gnews", value="site:b.example China when:1d")
@@ -63,7 +68,6 @@ def test_a2_windows_share_queries_that_already_cover_them(make_ns, net):
 
 @pytest.mark.xfail(strict=True, reason="任务 3 实现 refresh_sources 后去掉")
 def test_a3_refresh_leaves_other_users_sources_cached(make_ns, net, monkeypatch):
-    import fetch_state
     a, b = make_ns(), make_ns()
     mine, theirs = [src(1), src(2)], [src(2), src(3)]
     a["fetch_all"](json.dumps(mine), 24, "a")
@@ -121,3 +125,79 @@ def test_a4_output_identical_to_pre_cache_code(make_ns, net):
     """黄金样本由阶段 A 改动前的代码生成;缓存层不得改变任何输出(含错误文案)。"""
     net.handler = golden_handler
     assert golden_snapshot(make_ns()) == json.loads(GOLDEN.read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------- 失败处理
+
+def _clock(monkeypatch):
+    t = [1000.0]
+    monkeypatch.setattr(fetch_state, "now", lambda: t[0])
+    return t
+
+
+def test_failure_is_negative_cached_for_60s_only(make_ns, net, monkeypatch):
+    t = _clock(monkeypatch)
+    net.handler = lambda url, headers: Resp(b"", 500)
+    ns, s = make_ns(), src(1)
+    for _ in range(3):
+        _, health = ns["fetch_one"](s, 24)
+        assert health["error"] == "HTTPError: 500 Error"   # 负缓存命中时文案也不变
+    assert net.total == 1
+    t[0] += 59
+    ns["fetch_one"](s, 24)
+    assert net.total == 1
+    t[0] += 1
+    net.handler = FakeNet._default                          # 源恢复
+    items, health = ns["fetch_one"](s, 24)
+    assert health["ok"] and len(items) == 1 and net.total == 2
+
+
+def test_concurrent_callers_do_not_queue_through_the_same_timeout(make_ns, net):
+    def slow_fail(url, headers):
+        time.sleep(0.2)
+        raise requests.ConnectTimeout("slow")
+
+    net.handler = slow_fail
+    ns = make_ns()
+    with ThreadPoolExecutor(8) as ex:
+        results = list(ex.map(lambda _: ns["fetch_one"](src(1), 24)[1]["error"], range(8)))
+    assert net.total == 1
+    assert set(results) == {"ConnectTimeout: slow"}
+
+
+def test_403_falls_back_to_reader_ua_and_is_cached(make_ns, net):
+    def handler(url, headers):
+        if "Mozilla" in headers["User-Agent"]:
+            return Resp(b"", 403)
+        return FakeNet._default(url, headers)
+
+    net.handler = handler
+    ns = make_ns()
+    for _ in range(2):
+        assert ns["fetch_one"](src(1), 24)[1]["ok"]
+    assert net.total == 2                                   # 浏览器 UA + 阅读器 UA,第二轮全命中
+
+
+# ---------------------------------------------------------------- 早报脚本(剥掉缓存装饰器运行)
+
+def test_digest_retry_really_refetches_after_total_failure(net, monkeypatch, tmp_path):
+    """首轮全失败 → 等网络就绪 → 重试必须真发请求,不能被 60 秒负缓存吃掉。"""
+    online = []
+
+    def handler(url, headers):
+        if not online:
+            raise requests.ConnectionError("offline")
+        return FakeNet._default(url, headers)
+
+    net.handler = handler
+    logic = digest_push.load_monitor_logic()
+    logic["load_sources"] = lambda: [src(1), src(2)]
+    monkeypatch.setattr(digest_push, "load_monitor_logic", lambda: logic)
+    monkeypatch.setattr(digest_push, "DIGEST_DIR", tmp_path)
+    monkeypatch.setattr(digest_push, "notify", lambda *a: None)
+    monkeypatch.setattr(digest_push.time, "sleep", lambda s: online.append(s))
+    monkeypatch.setattr(sys, "argv", ["digest_push.py", "--no-open"])
+    assert digest_push.main() == 0
+    assert online == [25]
+    assert set(net.calls.values()) == {2}
+    assert "China Europe trade story" in next(tmp_path.glob("*.md")).read_text(encoding="utf-8")

@@ -20,6 +20,7 @@ News Monitor —— 中欧起家、现服务整个多条线 desk 的新闻监测
 管线(抓取 → 展示)
 ------------------
   并发抓取(每源独立超时,单源挂起不阻塞整体)
+    → 原始响应按 URL 全站共享 10 分钟(_fetch_raw),以下各步按档案各算各的
     → 相关性闸门(欧洲流须提中国 / 中方流须提欧洲)
     → 归类打分(kw=1 / 实体=3,标题×2,≥2 入类;多标签)
     → 链接归一去重 → gnews 跳转链解码(大陆可直达,gnews_decoder)
@@ -54,6 +55,7 @@ import requests
 import streamlit as st
 
 import events_monitor  # 📅 活动 tab(独立模块,不与新闻逻辑耦合)
+import fetch_state  # 源抓取的跨会话状态(主脚本每次 rerun 重置,必须放外部模块)
 import feedback  # 📮 首页反馈渠道(送外部 sink,密钥走 st.secrets)
 import i18n  # 🌐 UI 双语(只翻界面文案;默认中文,?lang=en 切英文)
 
@@ -71,7 +73,12 @@ GNEWS_LOCALES = {
 }
 UA = {"User-Agent": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
                      "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")}
+READER_UA = {"User-Agent": "ChinaEUMonitor/1.0 (RSS reader; private research use)"}
 FETCH_TIMEOUT = (6, 12)          # (connect, read) seconds per feed
+RAW_TTL = 600                    # 原始响应按 URL 全站共享的秒数;上线后按侧栏请求计数器调整
+# 注册表+默认台在所有时间窗下合计最多 538 个不同 URL,600 装得下、不会互相挤掉;
+# 平均每条要超过约 333KB 才会到 200MB
+RAW_MAX_ENTRIES = 600
 MAX_WORKERS = 12
 PER_SOURCE_CAP = 80              # max items kept per source per fetch
 
@@ -870,6 +877,33 @@ def _tokens(title: str) -> frozenset[str]:
     return frozenset(out)
 
 
+def _http_get(url: str) -> requests.Response:
+    """源抓取的唯一出网口。403 时换阅读器 UA 再试一次(实测 DIW 封浏览器 UA、放行阅读器 UA)。"""
+    resp = requests.get(url, headers=UA, timeout=FETCH_TIMEOUT)
+    if resp.status_code == 403:
+        resp = requests.get(url, headers=READER_UA, timeout=FETCH_TIMEOUT)
+    return resp
+
+
+# show_spinner 必须为 False:本函数在线程池里调用,工作线程没有会话上下文可画 spinner。
+# 装饰器参数里不能出现括号:digest_push.py 用正则剥掉它。
+@st.cache_data(ttl=RAW_TTL, max_entries=RAW_MAX_ENTRIES, show_spinner=False)
+def _fetch_raw(url: str) -> bytes:
+    """按 URL 缓存原始响应,全站共享;词表、闸门、时间窗不同的档案都复用同一份。
+
+    失败抛 FetchFailed 且不进本缓存,只在 fetch_state 记 60 秒。"""
+    fetch_state.check_recent_failure(url)
+    try:
+        resp = _http_get(url)
+        resp.raise_for_status()
+    except Exception as exc:  # noqa: BLE001
+        msg = f"{type(exc).__name__}: {str(exc)[:160]}"
+        fetch_state.record_failure(url, msg)
+        raise fetch_state.FetchFailed(msg) from None
+    fetch_state.record_success(url)
+    return resp.content
+
+
 def test_feed(src_type: str, value: str, locale: str = "en") -> tuple[bool, str]:
     """添加源时的连通性测试。"""
     if src_type == "gnews":
@@ -877,10 +911,7 @@ def test_feed(src_type: str, value: str, locale: str = "en") -> tuple[bool, str]
     else:
         url = _expand_w2r(value)
     try:
-        r = requests.get(url, headers=UA, timeout=FETCH_TIMEOUT)
-        if r.status_code == 403:  # 与 fetch_one 一致的阅读器 UA 退避
-            r = requests.get(url, headers={"User-Agent": "ChinaEUMonitor/1.0 (RSS reader; private research use)"},
-                             timeout=FETCH_TIMEOUT)
+        r = _http_get(url)
         r.raise_for_status()
         parsed = feedparser.parse(r.content)
     except Exception as exc:  # noqa: BLE001
@@ -897,18 +928,17 @@ def test_feed(src_type: str, value: str, locale: str = "en") -> tuple[bool, str]
 
 
 def fetch_one(src: dict, hours: int) -> tuple[list[dict], dict]:
-    """抓取单个源。在工作线程内完成解析、闸门过滤、归类与突发标记。"""
+    """抓取单个源(原始响应走全站共享缓存)。在工作线程内完成解析、闸门过滤、归类与突发标记。"""
     t0 = time.time()
     health = {"name": src["name"], "lane": src.get("lane", "custom"), "ok": False,
               "kept": 0, "total": 0, "error": "", "secs": 0.0}
     url = _source_url(src, hours)
     try:
-        resp = requests.get(url, headers=UA, timeout=FETCH_TIMEOUT)
-        if resp.status_code == 403:  # 部分站点(实测 DIW)封浏览器 UA、放行阅读器 UA
-            resp = requests.get(url, headers={"User-Agent": "ChinaEUMonitor/1.0 (RSS reader; private research use)"},
-                                timeout=FETCH_TIMEOUT)
-        resp.raise_for_status()
-        parsed = feedparser.parse(resp.content)
+        parsed = feedparser.parse(_fetch_raw(url))
+    except fetch_state.FetchFailed as exc:
+        health["error"] = str(exc)
+        health["secs"] = round(time.time() - t0, 1)
+        return [], health
     except Exception as exc:  # noqa: BLE001
         health["error"] = f"{type(exc).__name__}: {str(exc)[:160]}"
         health["secs"] = round(time.time() - t0, 1)
@@ -1203,9 +1233,12 @@ def cluster_items(items: list[dict]) -> list[dict]:
     return out
 
 
-@st.cache_data(ttl=600, show_spinner="正在抓取各源最新报道 …")
+@st.cache_data(ttl=300, show_spinner="正在抓取各源最新报道 …")
 def fetch_all(sources_json: str, hours: int, taxo_fp: str = "default") -> tuple[list[dict], list[dict], int]:
-    """并发抓取全部启用源 → (聚类列表, 各源健康状态, 原始条目数)。缓存 10 分钟。
+    """并发抓取全部启用源 → (聚类列表, 各源健康状态, 原始条目数)。缓存 5 分钟。
+
+    失败结果也会随本层缓存,所以 TTL 短于 RAW_TTL:失败最多停留约 5 分钟,
+    重算只耗 CPU,出网量由 _fetch_raw 封顶。
 
     taxo_fp 只作缓存键:归类/突发标记在抓取时按当前词表计算,
     不同档案的词表不同,必须各自成键,否则跨档案读到错误归类。"""

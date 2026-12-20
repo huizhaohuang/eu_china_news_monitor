@@ -124,6 +124,7 @@ def main() -> int:
         if any(h["ok"] for h in health) or attempt == 2:
             break
         time.sleep(25)
+        ns["fetch_state"].clear_failures()  # 否则 60 秒负缓存会让这次重试一个请求都发不出
 
     digest_md = ns["build_digest"](clusters, args.hours)
     n_bad = sum(1 for h in health if not h["ok"])
