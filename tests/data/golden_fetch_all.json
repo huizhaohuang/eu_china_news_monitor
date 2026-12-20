@@ -1,0 +1,184 @@
+{
+ "n_items": 7,
+ "clusters": [
+  {
+   "rep": "欧盟对中国电动汽车加征关税 比亚迪回应",
+   "primary": null,
+   "items": [
+    [
+     "欧盟对中国电动汽车加征关税 比亚迪回应",
+     "https://c.example/1",
+     "S3",
+     []
+    ]
+   ],
+   "diversity": 1,
+   "langs": [
+    "zh"
+   ],
+   "cats": [],
+   "breaking": false
+  },
+  {
+   "rep": "EU imposes tariffs on Chinese electric vehicles following BYD probe",
+   "primary": "autos-ev",
+   "items": [
+    [
+     "EU imposes tariffs on Chinese electric vehicles following BYD probe",
+     "https://b.example/1",
+     "S2",
+     [
+      "autos-ev",
+      "trade-defence"
+     ]
+    ],
+    [
+     "EU imposes tariffs on Chinese electric vehicles after BYD probe",
+     "https://a.example/1",
+     "S1",
+     [
+      "autos-ev",
+      "trade-defence"
+     ]
+    ]
+   ],
+   "diversity": 2,
+   "langs": [
+    "en"
+   ],
+   "cats": [
+    "autos-ev",
+    "trade-defence"
+   ],
+   "breaking": true
+  },
+  {
+   "rep": "Germany and China agree new rare earth export licences",
+   "primary": "trade-defence",
+   "items": [
+    [
+     "Germany and China agree new rare earth export licences",
+     "https://a.example/2",
+     "S1",
+     [
+      "defence-materials",
+      "germany-china",
+      "trade-defence"
+     ]
+    ]
+   ],
+   "diversity": 1,
+   "langs": [
+    "en"
+   ],
+   "cats": [
+    "defence-materials",
+    "germany-china",
+    "trade-defence"
+   ],
+   "breaking": false
+  },
+  {
+   "rep": "Nexperia chip exports to Europe resume as Beijing lifts curbs",
+   "primary": "tech-ai-chips",
+   "items": [
+    [
+     "Nexperia chip exports to Europe resume as Beijing lifts curbs",
+     "https://b.example/2",
+     "S2",
+     [
+      "tech-ai-chips"
+     ]
+    ]
+   ],
+   "diversity": 1,
+   "langs": [
+    "en"
+   ],
+   "cats": [
+    "tech-ai-chips"
+   ],
+   "breaking": true
+  },
+  {
+   "rep": "商务部回应欧盟对华贸易限制措施",
+   "primary": null,
+   "items": [
+    [
+     "商务部回应欧盟对华贸易限制措施",
+     "https://c.example/2",
+     "S3",
+     []
+    ]
+   ],
+   "diversity": 1,
+   "langs": [
+    "zh"
+   ],
+   "cats": [],
+   "breaking": false
+  },
+  {
+   "rep": "China steel output falls 23.6% in November on weak demand",
+   "primary": null,
+   "items": [
+    [
+     "China steel output falls 23.6% in November on weak demand",
+     "https://d.example/1",
+     "Example Wire",
+     []
+    ]
+   ],
+   "diversity": 1,
+   "langs": [
+    "en"
+   ],
+   "cats": [],
+   "breaking": false
+  }
+ ],
+ "health": [
+  {
+   "name": "S500",
+   "ok": false,
+   "kept": 0,
+   "total": 0,
+   "error": "HTTPError: 500 Error"
+  },
+  {
+   "name": "Sjunk",
+   "ok": false,
+   "kept": 0,
+   "total": 0,
+   "error": "无法解析为 RSS/Atom"
+  },
+  {
+   "name": "S1",
+   "ok": true,
+   "kept": 2,
+   "total": 3,
+   "error": ""
+  },
+  {
+   "name": "S2",
+   "ok": true,
+   "kept": 2,
+   "total": 3,
+   "error": ""
+  },
+  {
+   "name": "S3",
+   "ok": true,
+   "kept": 2,
+   "total": 2,
+   "error": ""
+  },
+  {
+   "name": "S4",
+   "ok": true,
+   "kept": 2,
+   "total": 2,
+   "error": ""
+  }
+ ]
+}
