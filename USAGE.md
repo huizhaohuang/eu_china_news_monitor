@@ -214,7 +214,7 @@ PR 按钮会失败,同事可用下载按钮把两个 JSON 发给你人工提交(
 | 打不开 localhost:8501 | 服务没在跑。按「一、方式 1」启动;或 `tail ~/Library/Logs/chinaeu-monitor.log` 看报错 |
 | 端口被占用(Port 8501 is already in use) | 已有实例在跑,直接开浏览器即可;要重启:`pkill -f streamlit` 后再启动 |
 | 某 tab 内容太少 | 拉宽时间窗;或该主题今天确实没新闻(安全间谍类经常为 0,正常) |
-| 页面数据旧 | 缓存 10 分钟,点侧边栏「🔄 刷新」强制重抓 |
+| 页面数据旧 | 每个源全站共享缓存 10 分钟,页面最旧约 15 分钟。点侧边栏「🔄 刷新」可提前重抓(每 5 分钟一次;5 分钟内刚抓过的源会跳过) |
 | 切换筛选后 tab 跳回第一个 | Streamlit 已知限制(tab 标签含计数),重新点目标 tab 即可 |
 | 误删了信源 | `sources.json` 在 git 里有底,`git checkout sources.json` 恢复后点刷新 |
 | 换了电脑/移动了文件夹 | 重新 `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`,再重跑 `setup_schedule.sh` |
@@ -228,4 +228,4 @@ PR 按钮会失败,同事可用下载按钮把两个 JSON 发给你人工提交(
 - `CHINA_GATE` / `EUROPE_GATE` — 相关性闸门
 - `TITLE_BLOCKLIST` — 垃圾稿黑名单
 
-规则:全部小写;短词/缩写用空格包裹(如 `" ev "`)做词边界;写德语词时连字符会被当空格处理(`"e-auto"` 等价于 `"e auto"`)。改完保存,浏览器里点刷新即生效(Streamlit 自动热加载)。
+规则:全部小写;短词/缩写用空格包裹(如 `" ev "`)做词边界;写德语词时连字符会被当空格处理(`"e-auto"` 等价于 `"e auto"`)。改完保存,浏览器里点侧边栏「🔄 刷新」即生效(Streamlit 自动热加载;刷新有 5 分钟冷却,连续改词表时重启应用更快)。
