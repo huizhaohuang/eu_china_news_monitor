@@ -5,6 +5,7 @@
 """
 
 import json
+import math
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -186,6 +187,10 @@ def test_refresh_wait_boundaries(head_ns):
     assert wait(1000, 1000) == 300
     assert wait(1000, 1299.5) == 1
     assert wait(1000, 1300) == 0
+    # 回归(CI 抓到):时钟带小数时浮点误差曾让 300 秒向上取整成 301(显示 5:01)
+    clocks = [i * 0.0137 + 431.7 for i in range(5000)]
+    assert {wait(c, c) for c in clocks} == {300}
+    assert {wait(c, c + 300) for c in clocks} == {0}
 
 
 def test_refresh_skips_urls_fetched_within_5_minutes(make_ns, net, monkeypatch):
@@ -225,8 +230,7 @@ def app(net):
 def test_refresh_button_works_once_then_cools_down(app, net, monkeypatch):
     first = net.total
     assert app.button(key="refresh").label == "🔄 刷新"
-    base = fetch_state.now()
-    t = [base + 301]
+    t = [float(math.ceil(fetch_state.now())) + 301]         # 取整秒,让下面的 299/300 边界精确
     monkeypatch.setattr(fetch_state, "now", lambda: t[0])
     app.button(key="refresh").click().run()
     assert not app.exception

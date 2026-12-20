@@ -1295,7 +1295,10 @@ def fetch_all(sources_json: str, hours: int, taxo_fp: str = "default") -> tuple[
 
 def refresh_wait(last: float | None, now: float) -> int:
     """距离本会话下次可手动刷新的剩余秒数;0 = 现在可刷新。"""
-    return 0 if last is None else max(0, math.ceil(last + REFRESH_COOLDOWN - now))
+    if last is None:
+        return 0
+    # 先取整到毫秒再进位:否则浮点误差会把 300.0000001 进成 301
+    return max(0, math.ceil(round(REFRESH_COOLDOWN - (now - last), 3)))
 
 
 def refresh_sources(sources: list[dict], hours: int, taxo_fp: str) -> None:
