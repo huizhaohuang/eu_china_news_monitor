@@ -205,3 +205,89 @@ def test_n3_rsshub_errors_counter_and_test_feed_never_show_host_or_key(make_ns, 
     # 密钥原文从不进入任何请求网址(只有按路由算出的 code)
     assert net.calls and all(RSSHUB_KEY not in u for u in net.calls)
     assert any(codes[3] in u for u in net.calls)
+
+
+# ---------------------------------------------------------------- 源级 outlet / fallback(任务 3)
+
+def chinanews(primary="https://news.example/boom", **kw) -> dict:
+    return src("cn", name="中新社 · 即时新闻", value=primary, fallback="rsshub:/chinanews",
+               outlet="中国新闻网", lang="zh", **kw)
+
+
+def test_fallback_used_when_primary_fails(make_ns, net):
+    net.handler = leaky_handler
+    ns = configure(make_ns(), RSSHUB_HOST=RSSHUB_HOST)
+    items, h = ns["fetch_one"](chinanews(), 24)
+    assert h["ok"] and h["fallback"] is True and h["error"] == ""
+    assert items and {i["outlet"] for i in items} == {"中国新闻网"}
+    assert set(net.calls) == {"https://news.example/boom", "http://10.1.2.3:1200/chinanews"}
+
+
+def test_fallback_not_requested_when_primary_works(make_ns, net):
+    net.handler = leaky_handler
+    ns = configure(make_ns(), RSSHUB_HOST=RSSHUB_HOST)
+    items, h = ns["fetch_one"](chinanews("https://news.example/ok"), 24)
+    assert h["ok"] and "fallback" not in h and items
+    assert set(net.calls) == {"https://news.example/ok"}
+
+
+def test_primary_not_hammered_during_negative_cache(make_ns, net):
+    net.handler = leaky_handler
+    ns = configure(make_ns(), RSSHUB_HOST=RSSHUB_HOST)
+    for _ in range(3):
+        _, h = ns["fetch_one"](chinanews(), 24)
+        assert h["fallback"] is True
+    assert net.calls["https://news.example/boom"] == 1       # 60 秒内只撞一次主地址
+    assert net.calls["http://10.1.2.3:1200/chinanews"] == 1  # 备用的成功响应走共享缓存
+
+
+def test_both_fail_reports_both_without_leaking(make_ns, net):
+    net.handler = leaky_handler
+    ns = configure(make_ns(), RSSHUB_HOST=RSSHUB_HOST, RSSHUB_KEY=RSSHUB_KEY)
+    bad = dict(chinanews(), fallback="rsshub:/conn/chinanews")
+    _, h = ns["fetch_one"](bad, 24)
+    assert not h["ok"]
+    assert h["error"].startswith("HTTPError: 500 Client Error")       # 公开主地址:原文
+    assert h["error"].endswith(";备用源也失败:ConnectionError")     # 私有备用:只给类型
+    assert_clean(h["error"], ("10.1.2.3", RSSHUB_KEY))
+    ns2 = configure(make_ns())
+    _, h2 = ns2["fetch_one"](chinanews(), 24)
+    assert h2["error"].endswith(";备用源也失败:未配置 RSSHUB_HOST")
+
+
+def test_refresh_clears_fallback_url_too(make_ns, net, monkeypatch):
+    net.handler = leaky_handler
+    ns = configure(make_ns(), RSSHUB_HOST=RSSHUB_HOST)
+    t = [fetch_state.now()]
+    monkeypatch.setattr(fetch_state, "now", lambda: t[0])
+    ns["fetch_one"](chinanews(), 24)                          # 用了备用 → 备用地址有成功记录
+    t[0] += 301
+    ns["refresh_sources"]([chinanews()], 24, "t")
+    fetch_state.clear_failures()
+    ns["fetch_one"](chinanews(), 24)
+    assert net.calls["http://10.1.2.3:1200/chinanews"] == 2  # 刷新后备用地址确实重抓
+
+
+def test_outlet_field_overrides_name_derived_outlet(make_ns, net):
+    ns = configure(make_ns())
+    items, _ = ns["fetch_one"](src(1, name="澎湃 · 要闻(RSSHub)", outlet="ThePaper.cn"), 24)
+    assert {i["outlet"] for i in items} == {"ThePaper.cn"}
+    items, _ = ns["fetch_one"](src(2, name="澎湃 · 要闻(RSSHub)"), 24)
+    assert {i["outlet"] for i in items} == {"澎湃"}           # 未设 outlet:原逻辑不变
+
+
+def test_beat_packs_resolve_carries_outlet_and_fallback(monkeypatch):
+    import beat_packs
+    reg = {"sources": [
+        {"name": "中新社 · 即时新闻", "type": "rss", "value": "https://news.example/x", "lang": "zh",
+         "filter": "none", "region": "cn", "source_type": "mainstream", "domains": ["general"],
+         "tier": "core", "enabled": True, "outlet": "中国新闻网", "fallback": "rsshub:/chinanews"},
+        {"name": "普通源", "type": "rss", "value": "https://plain.example/x", "lang": "zh",
+         "filter": "none", "region": "cn", "source_type": "mainstream", "domains": ["general"],
+         "tier": "core", "enabled": True}]}
+    monkeypatch.setattr(beat_packs, "load_registry", lambda: reg)
+    sources, _, _ = beat_packs.resolve({"regions": ["cn"], "domains": [], "background": True})
+    by = {s["name"]: s for s in sources}
+    assert by["中新社 · 即时新闻"]["outlet"] == "中国新闻网"
+    assert by["中新社 · 即时新闻"]["fallback"] == "rsshub:/chinanews"
+    assert "outlet" not in by["普通源"] and "fallback" not in by["普通源"]

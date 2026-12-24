@@ -109,6 +109,9 @@ def resolve(cfg: dict) -> tuple[list[dict], list[dict], dict]:
                  "stype": s["source_type"]}  # 口径(tab 内二级筛选用)
         if s["type"] == "gnews" and s.get("gnews_locale"):
             entry["gnews_locale"] = s["gnews_locale"]
+        for k in ("outlet", "fallback"):            # 源级媒体名 / 备用地址(见 fetch_one)
+            if s.get(k):
+                entry[k] = s[k]
         sources.append(entry)
 
     by_id = {p["id"]: p for p in packs["packs"]}

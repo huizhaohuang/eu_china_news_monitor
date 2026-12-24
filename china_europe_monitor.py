@@ -1018,30 +1018,42 @@ def test_feed(src_type: str, value: str, locale: str = "en") -> tuple[bool, str]
     return True, msg
 
 
+def _load_feed(url: str):
+    """取原始响应并解析 → (parsed, None) 或 (None, 错误文字)。错误文字已脱敏。"""
+    try:
+        parsed = feedparser.parse(_fetch_raw(url))
+    except fetch_state.FetchFailed as exc:
+        return None, str(exc)
+    except Exception as exc:  # noqa: BLE001
+        return None, _fetch_error(exc, url)
+    if parsed.bozo and not parsed.entries:
+        return None, "无法解析为 RSS/Atom"
+    return parsed, None
+
+
 def fetch_one(src: dict, hours: int) -> tuple[list[dict], dict]:
     """抓取单个源(原始响应走全站共享缓存)。在工作线程内完成解析、闸门过滤、归类与突发标记。"""
     t0 = time.time()
     health = {"name": src["name"], "lane": src.get("lane", "custom"), "ok": False,
               "kept": 0, "total": 0, "error": "", "secs": 0.0}
-    url = _source_url(src, hours)
-    try:
-        parsed = feedparser.parse(_fetch_raw(url))
-    except fetch_state.FetchFailed as exc:
-        health["error"] = str(exc)
-        health["secs"] = round(time.time() - t0, 1)
-        return [], health
-    except Exception as exc:  # noqa: BLE001
-        health["error"] = _fetch_error(exc, url)
-        health["secs"] = round(time.time() - t0, 1)
-        return [], health
-    if parsed.bozo and not parsed.entries:
-        health["error"] = "无法解析为 RSS/Atom"
+    parsed, err = _load_feed(_source_url(src, hours))
+    # 源级备用地址(如中国新闻网:直连 RSS 失败 → 同一轮改抓 rsshub:/chinanews)。
+    # 主地址在 60 秒负缓存期内会立即失败,所以故障期间每轮直接走备用,不重复撞主地址。
+    if err and src.get("fallback"):
+        fb_parsed, fb_err = _load_feed(_expand_private(src["fallback"]))
+        if fb_err is None:
+            parsed, err = fb_parsed, None
+            health["fallback"] = True               # 只在用到备用时出现(黄金样本不含此键)
+        else:
+            err = f"{err};备用源也失败:{fb_err}"
+    if err:
+        health["error"] = err
         health["secs"] = round(time.time() - t0, 1)
         return [], health
 
     cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
     gate = {"china": CHINA_GATE, "europe": EUROPE_GATE}.get(src.get("filter", "none"))
-    is_gnews = src["type"] == "gnews"
+    is_gnews = src["type"] == "gnews" and not health.get("fallback")
     # 开放式 gnews(不带 site:)是"陈年新闻盖新时间戳"的重灾区(实锤:2020 年旧文
     # 标当日日期混入)→ 标记出来,解码后由 stale_guard 核验真实发布时间
     open_query = is_gnews and "site:" not in src["value"]
@@ -1071,7 +1083,9 @@ def fetch_one(src: dict, hours: int) -> tuple[list[dict], dict]:
                 title = raw_title
                 summary = re.sub(r"<[^>]+>", " ", getattr(e, "summary", "") or "")
                 summary = " ".join(summary.split())[:400]
-            outlet = outlet or src["name"].split("·")[0].strip()
+            # 源级 outlet 优先:让 RSSHub 源的媒体名与 Google 写法一致(如 ThePaper.cn),
+            # 跨管道去重才对得上,独立报道数也不会把同一家算成两家
+            outlet = outlet or src.get("outlet") or src["name"].split("·")[0].strip()
 
             ntitle = _norm(title)
             if any(b in ntitle for b in TITLE_BLOCKLIST):
@@ -1395,10 +1409,11 @@ def refresh_sources(sources: list[dict], hours: int, taxo_fp: str) -> None:
     for s in sources:
         if not s.get("enabled", True):
             continue
-        url = _source_url(s, hours)
-        age = fetch_state.seconds_since_success(url)
-        if age is not None and age >= REFRESH_MIN_AGE:
-            _fetch_raw.clear(url)
+        urls = [_source_url(s, hours)] + ([_expand_private(s["fallback"])] if s.get("fallback") else [])
+        for url in urls:
+            age = fetch_state.seconds_since_success(url)
+            if age is not None and age >= REFRESH_MIN_AGE:
+                _fetch_raw.clear(url)
     fetch_all.clear(json.dumps(sources), hours, taxo_fp)
 
 
@@ -1633,6 +1648,8 @@ with st.sidebar:
         for h in health:
             dot = "🟢" if h["ok"] else "🔴"
             line = f"{dot} {h['name']} — {h['kept']}/{h['total']}条 · {h['secs']}s"
+            if h.get("fallback"):
+                line += " · " + i18n.t("fallback_used")
             st.caption(line if h["ok"] else f"{line}\n{h['error']}")
         st.caption(i18n.t("request_stats", **fetch_state.stats()))
         try:

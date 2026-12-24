@@ -30,6 +30,7 @@ _TR: dict[str, tuple[str, str]] = {
     "search": ("🔍 搜索(标题/摘要)", "🔍 Search (title/summary)"),
     "refresh": ("🔄 刷新", "🔄 Refresh"),
     "refresh_wait": ("🔄 {t} 后可刷新", "🔄 Refresh in {t}"),
+    "fallback_used": ("已用备用源", "using fallback feed"),
     "digest_btn": ("📋 早报摘要", "📋 Digest"),
     "customize_hint": ("定制/调整自己的监控 → 上方 🎯 入口",
                        "Customize your monitor → 🎯 entry above"),
