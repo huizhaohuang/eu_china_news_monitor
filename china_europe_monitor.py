@@ -1338,6 +1338,25 @@ def cluster_items(items: list[dict]) -> list[dict]:
     return out
 
 
+_GNEWS_PREFIX = "https://news.google.com/"
+
+
+def _twin_key(it: dict) -> tuple[str, str]:
+    return it["outlet"].lower(), re.sub(r"[\W_]+", "", it["title"].lower())
+
+
+def _drop_gnews_twins(items: list[dict]) -> list[dict]:
+    """跨管道去重(第 ② 层):同一媒体、规范化标题相同时,丢掉还没解码的 Google 链接版本,
+    保留直达链接(如 RSSHub 抓到的原文)。在解码前就做,解码预算留给只有 gnews 才有的稿子。
+    只处理"Google 链接 vs 非 Google 链接"这一种组合,其余一律不动;
+    标题略有出入(Google 截断/改写)的由聚类合并成同一张卡。"""
+    direct = {_twin_key(i) for i in items if not i["link"].startswith(_GNEWS_PREFIX)}
+    if not direct:
+        return items
+    return [i for i in items
+            if not (i["link"].startswith(_GNEWS_PREFIX) and _twin_key(i) in direct)]
+
+
 @st.cache_data(ttl=300, show_spinner="正在抓取各源最新报道 …")
 def fetch_all(sources_json: str, hours: int, taxo_fp: str = "default") -> tuple[list[dict], list[dict], int]:
     """并发抓取全部启用源 → (聚类列表, 各源健康状态, 原始条目数)。缓存 5 分钟。
@@ -1364,7 +1383,7 @@ def fetch_all(sources_json: str, hours: int, taxo_fp: str = "default") -> tuple[
                 continue
             seen.add(key)
             out.append(it)
-        return out
+        return _drop_gnews_twins(out)
 
     unique = _dedup(sorted(all_items, key=lambda x: x["time"], reverse=True))
     # gnews 跳转链 → 真实出版商 URL(大陆用户可直达)。任何异常吃掉,绝不影响抓取;

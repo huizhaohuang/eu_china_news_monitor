@@ -150,7 +150,7 @@ def md5(text: str) -> str:
 
 
 def rh(route: str, **kw) -> dict:
-    return src(route, name=f"RSSHub {route}", value=f"rsshub:{route}", **kw)
+    return src(route, **{"name": f"RSSHub {route}", "value": f"rsshub:{route}", **kw})
 
 
 @pytest.mark.parametrize("cfg, value, expected", [
@@ -291,3 +291,87 @@ def test_beat_packs_resolve_carries_outlet_and_fallback(monkeypatch):
     assert by["中新社 · 即时新闻"]["outlet"] == "中国新闻网"
     assert by["中新社 · 即时新闻"]["fallback"] == "rsshub:/chinanews"
     assert "outlet" not in by["普通源"] and "fallback" not in by["普通源"]
+
+
+# ---------------------------------------------------------------- N2:跨管道同稿只出一张卡(任务 4)
+
+STORY = "央行宣布下调存款准备金率0.5个百分点 释放长期资金约1万亿元"
+DIRECT = "https://www.caixin.com/2026-12-24/102001.html"
+GLINK = "https://news.google.com/rss/articles/CBMiTWINS"
+PIPES = [rh("/caixin/latest", name="财新 · 最新(RSSHub)", outlet="财新", lang="zh"),
+         {"name": "财新中文 (via GNews)", "type": "gnews", "value": "site:caixin.com when:2d",
+          "gnews_locale": "zh", "lang": "zh", "lane": "cn-media", "filter": "none", "enabled": True}]
+
+
+def two_pipes(gtitle: str = STORY + " - 财新"):
+    """同一篇稿子:RSSHub 给直达链接,Google News 给跳转链接(标题带 " - 媒体名")。"""
+    def handler(url, headers):
+        if "news.google.com" in url:
+            return Resp(rss([(gtitle, GLINK, 1.2)]))
+        if "/caixin/latest" in url:
+            return Resp(rss([(STORY, DIRECT, 1.0)]))
+        return Resp(rss([]))
+    return handler
+
+
+def run_pipes(make_ns, net, monkeypatch, gtitle=STORY + " - 财新", mapping=None):
+    asked: list[str] = []
+
+    def resolve(urls, **k):
+        asked.extend(urls)
+        return mapping or {}
+    monkeypatch.setattr(gnews_decoder, "resolve_batch", resolve)
+    net.handler = two_pipes(gtitle)
+    ns = configure(make_ns(), RSSHUB_HOST=RSSHUB_HOST)
+    clusters, health, n = ns["fetch_all"](json.dumps(PIPES), 24, "t")
+    assert all(h["ok"] for h in health)
+    return clusters, n, asked
+
+
+def test_n2_decoded_link_dedups_by_url(make_ns, net, monkeypatch):
+    clusters, n, _ = run_pipes(make_ns, net, monkeypatch, mapping={GLINK: DIRECT})
+    assert (len(clusters), n, clusters[0]["diversity"]) == (1, 1, 1)
+    assert clusters[0]["rep"]["link"] == DIRECT
+
+
+def test_n2_undecoded_twin_dropped_before_spending_decode_budget(make_ns, net, monkeypatch):
+    """解码预算为 0(本轮一个都没解出):靠"同媒体 + 同标题"丢掉 Google 版。"""
+    clusters, n, asked = run_pipes(make_ns, net, monkeypatch)
+    assert (len(clusters), n, clusters[0]["diversity"]) == (1, 1, 1)
+    assert clusters[0]["rep"]["link"] == DIRECT
+    assert GLINK not in asked                                 # 重复的 Google 版不占解码预算
+
+
+def test_n2_truncated_google_title_still_one_card(make_ns, net, monkeypatch):
+    clusters, n, _ = run_pipes(make_ns, net, monkeypatch, gtitle=STORY[:28] + "... - 财新")
+    assert n == 2                                             # 标题不同,第 ② 层不动
+    assert (len(clusters), clusters[0]["n"], clusters[0]["diversity"]) == (1, 2, 1)
+
+
+def test_n2_control_other_outlet_same_title_is_kept(make_ns, net, monkeypatch):
+    """对照:别家媒体的同题稿不是"同一条",第 ② 层不能丢(由聚类合并、计入报道数)。"""
+    clusters, n, _ = run_pipes(make_ns, net, monkeypatch, gtitle=STORY + " - 新浪财经")
+    assert n == 2
+    assert (len(clusters), clusters[0]["n"]) == (1, 2)
+
+
+def test_n2_page_shows_one_card(net, monkeypatch):
+    """整页:同一篇稿子分别从 rsshub 源和 gnews 源进来,每个 tab 里最多一张卡,且确实出现。"""
+    from streamlit.testing.v1 import AppTest
+    import beat_packs
+    import digest_push
+    import profile_code
+    meta = {"region": "cn", "source_type": "mainstream", "domains": ["general"], "tier": "core"}
+    monkeypatch.setattr(beat_packs, "load_registry", lambda: {"sources": [
+        {**PIPES[0], **meta}, {**PIPES[1], **meta}]})
+    monkeypatch.setenv("RSSHUB_HOST", RSSHUB_HOST)
+    net.handler = two_pipes()
+    at = AppTest.from_file(str(digest_push.APP), default_timeout=60)
+    at.query_params["profile"] = profile_code.encode(
+        {"regions": ["cn"], "domains": ["macro"], "source_types": ["gov"], "background": True})
+    at.run()
+    assert not at.exception, at.exception
+    assert any("/caixin/latest" in u for u in net.calls) and any("news.google.com" in u for u in net.calls)
+    card = f"**[{STORY}]("
+    per_tab = [sum(card in m.value for m in tab.markdown) for tab in at.tabs]
+    assert max(per_tab) == 1 and sum(per_tab) >= 1, per_tab
