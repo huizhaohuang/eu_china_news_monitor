@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import email.utils
+import hashlib
 import json
 import math
 import os
@@ -47,7 +48,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus, urlparse
 from zoneinfo import ZoneInfo
 
 import feedparser
@@ -786,6 +787,93 @@ def gnews_url(query: str, hours: int, locale: str = "en") -> str:
     return base.format(q=quote_plus(query))
 
 
+def _secret(name: str) -> str:
+    """私有配置(私有实例主机、访问密钥):先 st.secrets,再环境变量;都没有返回空串。
+    这些值只活在运行环境里,公开仓库和任何页面输出里都不能出现。"""
+    val = ""
+    try:
+        val = st.secrets.get(name, "")
+    except Exception:
+        pass
+    return str(val or os.environ.get(name, "") or "").strip()
+
+
+def _host_forms(raw: str) -> set[str]:
+    """一个主机写法的全部形态:带端口 + 不带端口。requests 的报错里两种都会出现
+    (`host='1.2.3.4', port=1200` 与 `http://1.2.3.4:1200/…`),脱敏必须两种都认。"""
+    if not raw:
+        return set()
+    try:
+        p = urlparse(raw if "://" in raw else f"//{raw}")
+        forms = {p.netloc.lower(), (p.hostname or "").lower()}
+    except ValueError:
+        forms = {raw.lower()}
+    return {f for f in forms if f}
+
+
+def _private_hosts() -> set[str]:
+    """已配置的私有实例主机(w2r 公众号实例、自建 RSSHub)的全部写法。"""
+    return _host_forms(_secret("W2R_HOST")) | _host_forms(_secret("RSSHUB_HOST"))
+
+
+_CODE_RE = re.compile(r"(code=)[0-9a-fA-F]{32}")
+
+
+def _scrub(text: str) -> str:
+    """兜底脱敏:任何已配置的私有主机/密钥原文,以及 RSSHub 路由凭证 code=,一律替换。"""
+    for s in sorted(_private_hosts() | {_secret("RSSHUB_KEY")} - {""}, key=len, reverse=True):
+        text = re.sub(re.escape(s), "‹hidden›", text, flags=re.I)
+    return _CODE_RE.sub(r"\1‹hidden›", text)
+
+
+def _fetch_error(exc: Exception, url: str, text: str | None = None) -> str:
+    """抓取错误的展示文字(健康面板/添加源提示)。
+
+    私有实例的地址只给异常类型和状态码:requests 的异常文字自带完整网址和主机名。
+    公开源保持原文(text 缺省为「类型: 前 160 字」),只过一遍兜底脱敏。"""
+    if _host_forms(url) & _private_hosts():
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        return type(exc).__name__ + (f": HTTP {status}" if status else "")
+    return _scrub(text if text is not None else f"{type(exc).__name__}: {str(exc)[:160]}")
+
+
+def _unconfigured(url: str) -> str | None:
+    """私有源未配置主机时展开成保留域名 .invalid:返回给用户看的原因,不发请求。"""
+    host = urlparse(url).hostname or ""
+    if not host.endswith(".invalid"):
+        return None
+    name = host.split("-host-not-configured")[0].upper() if "-host-not-configured" in host else "私有源"
+    return f"未配置 {name}_HOST"
+
+
+def _expand_private(value: str) -> str:
+    """私有管道写法 → 真实地址:`w2r:<id>`(公众号实例)、`rsshub:/路由`(自建 RSSHub)。
+    其他写法原样返回。主机和密钥只来自 _secret(),公开仓库里只存路由。"""
+    if value.startswith("rsshub:"):
+        return _expand_rsshub(value)
+    return _expand_w2r(value)
+
+
+def _expand_rsshub(value: str) -> str:
+    """`rsshub:/caixin/latest` → `<RSSHUB_HOST>/caixin/latest?code=…`。
+
+    RSSHUB_HOST 写了协议就原样用(自建常见 `http://IP:1200`),没写协议补 https://。
+    访问控制用 RSSHub 的按路由凭证 code = md5(编码后路径 + ACCESS_KEY):
+    网址里从不出现 RSSHUB_KEY 原文,code 泄露也只能访问这一条路由。
+    未配置主机 → 保留域名 .invalid,按源失败处理(同 w2r)。"""
+    path, _, query = value[len("rsshub:"):].partition("?")
+    path = quote("/" + path.lstrip("/"), safe="/:@!$&'()*+,;=-._~%")
+    base = _secret("RSSHUB_HOST") or "rsshub-host-not-configured.invalid"
+    if "://" not in base:
+        base = "https://" + base
+    base = base.rstrip("/")
+    params = [query] if query else []
+    key = _secret("RSSHUB_KEY")
+    if key and not _unconfigured(base):
+        params.append("code=" + hashlib.md5((path + key).encode("utf-8")).hexdigest())
+    return base + path + ("?" + "&".join(params) if params else "")
+
+
 def _expand_w2r(value: str) -> str:
     """微信公众号源(Wechat2RSS 私有实例)的地址展开。
 
@@ -794,19 +882,14 @@ def _expand_w2r(value: str) -> str:
     保留域名 .invalid → 抓取按"源失败"记入 health,公开克隆不炸也不泄露。"""
     if not value.startswith("w2r:"):
         return value
-    host = ""
-    try:
-        host = st.secrets.get("W2R_HOST", "")
-    except Exception:
-        pass
-    host = host or os.environ.get("W2R_HOST", "") or "w2r-host-not-configured.invalid"
+    host = _secret("W2R_HOST") or "w2r-host-not-configured.invalid"
     return f"http://{host}/feed/{value[4:]}.xml"
 
 
 def _source_url(src: dict, hours: int) -> str:
     if src["type"] == "gnews":
         return gnews_url(src["value"], hours, src.get("gnews_locale", "en"))
-    return _expand_w2r(src["value"])
+    return _expand_private(src["value"])
 
 
 def _clean_gnews_title(title: str) -> tuple[str, str | None]:
@@ -896,12 +979,14 @@ def _fetch_raw(url: str) -> bytes:
     """按 URL 缓存原始响应,全站共享;词表、闸门、时间窗不同的档案都复用同一份。
 
     失败抛 FetchFailed 且不进本缓存,只在 fetch_state 记 60 秒。"""
+    if (why := _unconfigured(url)):
+        raise fetch_state.FetchFailed(why)          # 按源失败,不发请求、不记负缓存
     fetch_state.check_recent_failure(url)
     try:
         resp = _http_get(url)
         resp.raise_for_status()
     except Exception as exc:  # noqa: BLE001
-        msg = f"{type(exc).__name__}: {str(exc)[:160]}"
+        msg = _fetch_error(exc, url)                # 私有实例只留类型+状态码,不带网址
         fetch_state.record_failure(url, msg)
         raise fetch_state.FetchFailed(msg) from None
     fetch_state.record_success(url)
@@ -913,13 +998,15 @@ def test_feed(src_type: str, value: str, locale: str = "en") -> tuple[bool, str]
     if src_type == "gnews":
         url = GNEWS_LOCALES.get(locale, GNEWS_BASE).format(q=quote_plus(value))
     else:
-        url = _expand_w2r(value)
+        url = _expand_private(value)
+    if (why := _unconfigured(url)):
+        return False, f"抓取失败: {why}"
     try:
         r = _http_get(url)
         r.raise_for_status()
         parsed = feedparser.parse(r.content)
     except Exception as exc:  # noqa: BLE001
-        return False, f"抓取失败: {exc}"
+        return False, f"抓取失败: {_fetch_error(exc, url, str(exc))}"
     if parsed.bozo and not parsed.entries:
         return False, "无法解析为有效的 RSS/Atom feed"
     if not parsed.entries:
@@ -931,30 +1018,42 @@ def test_feed(src_type: str, value: str, locale: str = "en") -> tuple[bool, str]
     return True, msg
 
 
+def _load_feed(url: str):
+    """取原始响应并解析 → (parsed, None) 或 (None, 错误文字)。错误文字已脱敏。"""
+    try:
+        parsed = feedparser.parse(_fetch_raw(url))
+    except fetch_state.FetchFailed as exc:
+        return None, str(exc)
+    except Exception as exc:  # noqa: BLE001
+        return None, _fetch_error(exc, url)
+    if parsed.bozo and not parsed.entries:
+        return None, "无法解析为 RSS/Atom"
+    return parsed, None
+
+
 def fetch_one(src: dict, hours: int) -> tuple[list[dict], dict]:
     """抓取单个源(原始响应走全站共享缓存)。在工作线程内完成解析、闸门过滤、归类与突发标记。"""
     t0 = time.time()
     health = {"name": src["name"], "lane": src.get("lane", "custom"), "ok": False,
               "kept": 0, "total": 0, "error": "", "secs": 0.0}
-    url = _source_url(src, hours)
-    try:
-        parsed = feedparser.parse(_fetch_raw(url))
-    except fetch_state.FetchFailed as exc:
-        health["error"] = str(exc)
-        health["secs"] = round(time.time() - t0, 1)
-        return [], health
-    except Exception as exc:  # noqa: BLE001
-        health["error"] = f"{type(exc).__name__}: {str(exc)[:160]}"
-        health["secs"] = round(time.time() - t0, 1)
-        return [], health
-    if parsed.bozo and not parsed.entries:
-        health["error"] = "无法解析为 RSS/Atom"
+    parsed, err = _load_feed(_source_url(src, hours))
+    # 源级备用地址(如中国新闻网:直连 RSS 失败 → 同一轮改抓 rsshub:/chinanews)。
+    # 主地址在 60 秒负缓存期内会立即失败,所以故障期间每轮直接走备用,不重复撞主地址。
+    if err and src.get("fallback"):
+        fb_parsed, fb_err = _load_feed(_expand_private(src["fallback"]))
+        if fb_err is None:
+            parsed, err = fb_parsed, None
+            health["fallback"] = True               # 只在用到备用时出现(黄金样本不含此键)
+        else:
+            err = f"{err};备用源也失败:{fb_err}"
+    if err:
+        health["error"] = err
         health["secs"] = round(time.time() - t0, 1)
         return [], health
 
     cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
     gate = {"china": CHINA_GATE, "europe": EUROPE_GATE}.get(src.get("filter", "none"))
-    is_gnews = src["type"] == "gnews"
+    is_gnews = src["type"] == "gnews" and not health.get("fallback")
     # 开放式 gnews(不带 site:)是"陈年新闻盖新时间戳"的重灾区(实锤:2020 年旧文
     # 标当日日期混入)→ 标记出来,解码后由 stale_guard 核验真实发布时间
     open_query = is_gnews and "site:" not in src["value"]
@@ -984,7 +1083,9 @@ def fetch_one(src: dict, hours: int) -> tuple[list[dict], dict]:
                 title = raw_title
                 summary = re.sub(r"<[^>]+>", " ", getattr(e, "summary", "") or "")
                 summary = " ".join(summary.split())[:400]
-            outlet = outlet or src["name"].split("·")[0].strip()
+            # 源级 outlet 优先:让 RSSHub 源的媒体名与 Google 写法一致(如 ThePaper.cn),
+            # 跨管道去重才对得上,独立报道数也不会把同一家算成两家
+            outlet = outlet or src.get("outlet") or src["name"].split("·")[0].strip()
 
             ntitle = _norm(title)
             if any(b in ntitle for b in TITLE_BLOCKLIST):
@@ -1237,6 +1338,25 @@ def cluster_items(items: list[dict]) -> list[dict]:
     return out
 
 
+_GNEWS_PREFIX = "https://news.google.com/"
+
+
+def _twin_key(it: dict) -> tuple[str, str]:
+    return it["outlet"].lower(), re.sub(r"[\W_]+", "", it["title"].lower())
+
+
+def _drop_gnews_twins(items: list[dict]) -> list[dict]:
+    """跨管道去重(第 ② 层):同一媒体、规范化标题相同时,丢掉还没解码的 Google 链接版本,
+    保留直达链接(如 RSSHub 抓到的原文)。在解码前就做,解码预算留给只有 gnews 才有的稿子。
+    只处理"Google 链接 vs 非 Google 链接"这一种组合,其余一律不动;
+    标题略有出入(Google 截断/改写)的由聚类合并成同一张卡。"""
+    direct = {_twin_key(i) for i in items if not i["link"].startswith(_GNEWS_PREFIX)}
+    if not direct:
+        return items
+    return [i for i in items
+            if not (i["link"].startswith(_GNEWS_PREFIX) and _twin_key(i) in direct)]
+
+
 @st.cache_data(ttl=300, show_spinner="正在抓取各源最新报道 …")
 def fetch_all(sources_json: str, hours: int, taxo_fp: str = "default") -> tuple[list[dict], list[dict], int]:
     """并发抓取全部启用源 → (聚类列表, 各源健康状态, 原始条目数)。缓存 5 分钟。
@@ -1263,7 +1383,7 @@ def fetch_all(sources_json: str, hours: int, taxo_fp: str = "default") -> tuple[
                 continue
             seen.add(key)
             out.append(it)
-        return out
+        return _drop_gnews_twins(out)
 
     unique = _dedup(sorted(all_items, key=lambda x: x["time"], reverse=True))
     # gnews 跳转链 → 真实出版商 URL(大陆用户可直达)。任何异常吃掉,绝不影响抓取;
@@ -1308,10 +1428,11 @@ def refresh_sources(sources: list[dict], hours: int, taxo_fp: str) -> None:
     for s in sources:
         if not s.get("enabled", True):
             continue
-        url = _source_url(s, hours)
-        age = fetch_state.seconds_since_success(url)
-        if age is not None and age >= REFRESH_MIN_AGE:
-            _fetch_raw.clear(url)
+        urls = [_source_url(s, hours)] + ([_expand_private(s["fallback"])] if s.get("fallback") else [])
+        for url in urls:
+            age = fetch_state.seconds_since_success(url)
+            if age is not None and age >= REFRESH_MIN_AGE:
+                _fetch_raw.clear(url)
     fetch_all.clear(json.dumps(sources), hours, taxo_fp)
 
 
@@ -1546,6 +1667,8 @@ with st.sidebar:
         for h in health:
             dot = "🟢" if h["ok"] else "🔴"
             line = f"{dot} {h['name']} — {h['kept']}/{h['total']}条 · {h['secs']}s"
+            if h.get("fallback"):
+                line += " · " + i18n.t("fallback_used")
             st.caption(line if h["ok"] else f"{line}\n{h['error']}")
         st.caption(i18n.t("request_stats", **fetch_state.stats()))
         try:

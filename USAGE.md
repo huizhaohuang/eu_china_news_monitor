@@ -121,6 +121,20 @@ China Forecast)需要你花 10 分钟核实一次:去 [AUMA 展会数据库](htt
 
 **📡 抓取状态**(侧边栏底部):红点 = 该源本轮抓取失败,展开看原因。个别源偶尔超时正常,持续失败再处理。
 
+**🛰️ 自建 RSSHub(国内媒体抓新稿)**
+
+Google News 对国内媒体 3 小时内的新稿基本收不到,所以国内几家主力源另走自建 RSSHub。两根管道并用:RSSHub 抓新稿(每个源只有最新 10–50 条),原有 gnews 源保留,用来补旧稿。同一篇稿子从两边进来,页面上只出一张卡。
+
+- 源的写法:类型选 `rss`,值填 `rsshub:/路由`,例如 `rsshub:/caixin/latest`。仓库里只存路由,不存主机。
+- 在 Streamlit Cloud 后台 → Settings → Secrets 里配置(本地放 `.streamlit/secrets.toml`):
+  ```toml
+  RSSHUB_HOST = "http://203.0.113.10:1200"   # 带协议和端口时原样使用;不写协议默认 https://
+  RSSHUB_KEY = "和服务端 ACCESS_KEY 相同的值"
+  ```
+- 服务端:RSSHub 的环境变量 `ACCESS_KEY` 设成与 `RSSHUB_KEY` 相同的值。应用只在网址里带按路由计算的 `code`(`md5(路径 + 密钥)`),密钥本身不会出现在网址、页面或报错里。
+- 未配置 `RSSHUB_HOST` 时,这些源在「抓取状态」里显示红点和「未配置 RSSHUB_HOST」,不会发出请求,也不影响其他源。中国新闻网走站点自己的即时新闻 RSS,不受影响;它失败时会自动改用 `rsshub:/chinanews`,状态里标「已用备用源」。
+- 私有实例(RSSHub、公众号实例)抓取失败时,报错只显示错误类型和状态码,不显示网址和主机名。
+
 ## 六、与同事共享(免费,同事零安装)
 
 用 **Streamlit Community Cloud**(官方免费托管),两种模式选一:

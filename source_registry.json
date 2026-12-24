@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-10-21",
+ "updated": "2026-12-24",
  "note": "三层筛选流的源注册表;个人配置绝不入此文件(公私边界见 DESIGN.md)",
  "sources": [
   {
@@ -1226,15 +1226,18 @@
    "type": "rss",
    "value": "https://www.chinanews.com.cn/rss/scroll-news.xml",
    "lang": "zh",
-   "filter": "europe",
+   "filter": "none",
    "region": "cn",
    "source_type": "mainstream",
    "domains": [
     "general"
    ],
-   "tier": "extended",
+   "tier": "core",
    "origin": "library",
-   "enabled": false
+   "enabled": true,
+   "fallback": "rsshub:/chinanews",
+   "outlet": "中国新闻网",
+   "evidence": "R1 2026-12-24 实测:站点自己的即时新闻 RSS;备用 RSSHub /chinanews 50 条,与基准 29/30"
   },
   {
    "name": "CGTN · Business",
@@ -7070,6 +7073,114 @@
    "tier": "core",
    "origin": "w2r",
    "enabled": true
+  },
+  {
+   "name": "财新 · 最新(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/caixin/latest",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "mainstream",
+   "domains": [
+    "general"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "财新",
+   "evidence": "R1 2026-12-24 实测:20 条,与站点滚动接口 20/20"
+  },
+  {
+   "name": "澎湃 · 要闻(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/thepaper/channel/25950",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "mainstream",
+   "domains": [
+    "general"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "ThePaper.cn",
+   "evidence": "R1 2026-12-24 实测:10 条,与站点要闻接口 10/10"
+  },
+  {
+   "name": "第一财经 · 最新(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/yicai/latest",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "mainstream",
+   "domains": [
+    "general",
+    "macro",
+    "finance-markets"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "第一财经",
+   "evidence": "R1 2026-12-24 实测:30 条,覆盖范围内 30/30;只覆盖约 1.5 小时,旧稿靠 gnews 补"
+  },
+  {
+   "name": "国务院 · 最新政策(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/gov/zhengce/zuixin",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "gov",
+   "domains": [
+    "macro",
+    "fiscal"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "中国政府网",
+   "evidence": "R1 2026-12-24 实测:20 条,与站点最新政策 JSON 2/2"
+  },
+  {
+   "name": "国家发改委 · 新闻发布(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/gov/ndrc/xwdt",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "gov",
+   "domains": [
+    "macro",
+    "fiscal"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "中华人民共和国国家发展和改革委员会",
+   "evidence": "R1 2026-12-24 实测:25 条,与站点新闻发布列表 6/6"
+  },
+  {
+   "name": "中国人民银行 · 新闻发布(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/gov/pbc/goutongjiaoliu",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "gov",
+   "domains": [
+    "central-bank",
+    "macro",
+    "finance-markets"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "中国人民银行",
+   "evidence": "R1 2026-12-24 实测:15 条,与站点新闻发布列表 9/9"
   }
  ]
 }
