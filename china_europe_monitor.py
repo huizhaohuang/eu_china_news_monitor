@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import email.utils
+import hashlib
 import json
 import math
 import os
@@ -47,7 +48,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import quote, quote_plus, urlparse
 from zoneinfo import ZoneInfo
 
 import feedparser
@@ -845,6 +846,34 @@ def _unconfigured(url: str) -> str | None:
     return f"未配置 {name}_HOST"
 
 
+def _expand_private(value: str) -> str:
+    """私有管道写法 → 真实地址:`w2r:<id>`(公众号实例)、`rsshub:/路由`(自建 RSSHub)。
+    其他写法原样返回。主机和密钥只来自 _secret(),公开仓库里只存路由。"""
+    if value.startswith("rsshub:"):
+        return _expand_rsshub(value)
+    return _expand_w2r(value)
+
+
+def _expand_rsshub(value: str) -> str:
+    """`rsshub:/caixin/latest` → `<RSSHUB_HOST>/caixin/latest?code=…`。
+
+    RSSHUB_HOST 写了协议就原样用(自建常见 `http://IP:1200`),没写协议补 https://。
+    访问控制用 RSSHub 的按路由凭证 code = md5(编码后路径 + ACCESS_KEY):
+    网址里从不出现 RSSHUB_KEY 原文,code 泄露也只能访问这一条路由。
+    未配置主机 → 保留域名 .invalid,按源失败处理(同 w2r)。"""
+    path, _, query = value[len("rsshub:"):].partition("?")
+    path = quote("/" + path.lstrip("/"), safe="/:@!$&'()*+,;=-._~%")
+    base = _secret("RSSHUB_HOST") or "rsshub-host-not-configured.invalid"
+    if "://" not in base:
+        base = "https://" + base
+    base = base.rstrip("/")
+    params = [query] if query else []
+    key = _secret("RSSHUB_KEY")
+    if key and not _unconfigured(base):
+        params.append("code=" + hashlib.md5((path + key).encode("utf-8")).hexdigest())
+    return base + path + ("?" + "&".join(params) if params else "")
+
+
 def _expand_w2r(value: str) -> str:
     """微信公众号源(Wechat2RSS 私有实例)的地址展开。
 
@@ -860,7 +889,7 @@ def _expand_w2r(value: str) -> str:
 def _source_url(src: dict, hours: int) -> str:
     if src["type"] == "gnews":
         return gnews_url(src["value"], hours, src.get("gnews_locale", "en"))
-    return _expand_w2r(src["value"])
+    return _expand_private(src["value"])
 
 
 def _clean_gnews_title(title: str) -> tuple[str, str | None]:
@@ -969,7 +998,7 @@ def test_feed(src_type: str, value: str, locale: str = "en") -> tuple[bool, str]
     if src_type == "gnews":
         url = GNEWS_LOCALES.get(locale, GNEWS_BASE).format(q=quote_plus(value))
     else:
-        url = _expand_w2r(value)
+        url = _expand_private(value)
     if (why := _unconfigured(url)):
         return False, f"抓取失败: {why}"
     try:

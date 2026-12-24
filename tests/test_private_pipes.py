@@ -136,3 +136,72 @@ def test_scrub_hides_both_host_forms_and_route_codes(make_ns):
     ns = configure(make_ns(), W2R_HOST=W2R_HOST)
     text = "x 10.9.8.7:8080 y 10.9.8.7 z /a?code=0123456789abcdef0123456789ABCDEF"
     assert ns["_scrub"](text) == "x ‹hidden› y ‹hidden› z /a?code=‹hidden›"
+
+
+# ---------------------------------------------------------------- rsshub:(任务 2)
+
+RSSHUB_HOST = "http://10.1.2.3:1200"                     # 自建常见写法:http + IP + 端口
+RSSHUB_KEY = "K3y-S3cret"
+
+
+def md5(text: str) -> str:
+    import hashlib
+    return hashlib.md5(text.encode("utf-8")).hexdigest()
+
+
+def rh(route: str, **kw) -> dict:
+    return src(route, name=f"RSSHub {route}", value=f"rsshub:{route}", **kw)
+
+
+@pytest.mark.parametrize("cfg, value, expected", [
+    # 带协议和端口:原样使用(不补 https、不丢端口);code = md5(编码后路径 + 密钥)
+    ({"RSSHUB_HOST": RSSHUB_HOST, "RSSHUB_KEY": RSSHUB_KEY}, "rsshub:/caixin/latest",
+     f"http://10.1.2.3:1200/caixin/latest?code={md5('/caixin/latest' + RSSHUB_KEY)}"),
+    ({"RSSHUB_HOST": RSSHUB_HOST + "/"}, "rsshub:/caixin/latest", "http://10.1.2.3:1200/caixin/latest"),
+    ({"RSSHUB_HOST": "rss.example.org"}, "rsshub:/yicai/latest", "https://rss.example.org/yicai/latest"),
+    ({}, "rsshub:/caixin/latest", "https://rsshub-host-not-configured.invalid/caixin/latest"),
+    ({"RSSHUB_KEY": RSSHUB_KEY}, "rsshub:/caixin/latest",          # 只配了密钥:不生成 code
+     "https://rsshub-host-not-configured.invalid/caixin/latest"),
+    ({"RSSHUB_HOST": RSSHUB_HOST, "RSSHUB_KEY": RSSHUB_KEY}, "rsshub:/21caijing/channel/热点",
+     "http://10.1.2.3:1200/21caijing/channel/%E7%83%AD%E7%82%B9?code="
+     + md5("/21caijing/channel/%E7%83%AD%E7%82%B9" + RSSHUB_KEY)),
+    ({"RSSHUB_HOST": RSSHUB_HOST, "RSSHUB_KEY": RSSHUB_KEY}, "rsshub:/nbd?limit=5",
+     f"http://10.1.2.3:1200/nbd?limit=5&code={md5('/nbd' + RSSHUB_KEY)}"),
+])
+def test_rsshub_url_expansion(make_ns, cfg, value, expected):
+    ns = configure(make_ns(), **cfg)
+    assert ns["_source_url"]({"type": "rss", "value": value}, 24) == expected
+
+
+def test_n1_rsshub_unconfigured_is_a_failed_source_without_requests(make_ns, net):
+    ns = configure(make_ns())
+    sources = [rh("/caixin/latest"), rh("/yicai/latest"), src(1)]
+    clusters, health, _ = ns["fetch_all"](json.dumps(sources), 24, "t")
+    by = {h["name"]: h for h in health}
+    for name in ("RSSHub /caixin/latest", "RSSHub /yicai/latest"):
+        assert (by[name]["ok"], by[name]["error"]) == (False, "未配置 RSSHUB_HOST")
+    assert by["S1"]["ok"] and clusters                       # 其他源不受影响
+    assert set(net.calls) == {"https://feed.example/1"}       # 没有向 .invalid 发请求
+    assert ns["test_feed"]("rss", "rsshub:/caixin/latest") == (False, "抓取失败: 未配置 RSSHUB_HOST")
+
+
+def test_n3_rsshub_errors_counter_and_test_feed_never_show_host_or_key(make_ns, net):
+    net.handler = leaky_handler
+    ns = configure(make_ns(), RSSHUB_HOST=RSSHUB_HOST, RSSHUB_KEY=RSSHUB_KEY, W2R_HOST=W2R_HOST)
+    routes = ["/conn/a", "/notfound/b", "/boom/c", "/ok/d"]
+    sources = [rh(r) for r in routes] + [w2r("conn")]
+    _, health, _ = ns["fetch_all"](json.dumps(sources), 24, "t")
+    codes = [md5(r + RSSHUB_KEY) for r in routes]
+    forbidden = ("10.1.2.3:1200", "10.1.2.3", RSSHUB_KEY, *codes, *W2R_FORMS)
+    assert sum(not h["ok"] for h in health) == 4
+    assert {h["error"] for h in health if not h["ok"]} == {"ConnectionError", "HTTPError: HTTP 404",
+                                                           "HTTPError: HTTP 500"}
+    assert_clean(json.dumps(health, ensure_ascii=False), forbidden)
+    assert_clean(state_dump(), forbidden)
+    for r in routes[:2]:
+        ok, msg = ns["test_feed"]("rss", f"rsshub:{r}")
+        assert not ok
+        assert_clean(msg, forbidden)
+    # 密钥原文从不进入任何请求网址(只有按路由算出的 code)
+    assert net.calls and all(RSSHUB_KEY not in u for u in net.calls)
+    assert any(codes[3] in u for u in net.calls)
