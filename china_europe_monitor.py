@@ -41,6 +41,7 @@ from __future__ import annotations
 import concurrent.futures as cf
 import email.utils
 import hashlib
+import hmac
 import json
 import math
 import os
@@ -1436,6 +1437,17 @@ def refresh_sources(sources: list[dict], hours: int, taxo_fp: str) -> None:
     fetch_all.clear(json.dumps(sources), hours, taxo_fp)
 
 
+def debug_allowed(param: str | None, admin_code: str | None) -> bool:
+    """维护模式开关:?debug= 的值能否打开维护界面(源启停/删除/添加、抓取状态)。
+
+    未配置 ADMIN_CODE 时 ?debug=1 即可;配置后只认口令本身,?debug=1 失效。"""
+    if not param:                      # None/空串先拦下:compare_digest 遇 None 会抛 TypeError
+        return False
+    if not admin_code:
+        return param == "1"
+    return hmac.compare_digest(param, admin_code)
+
+
 # ---------------------------------------------------------------------------
 # 4. 早报摘要导出(Markdown,按主题分组)
 # ---------------------------------------------------------------------------
@@ -1475,6 +1487,9 @@ def build_digest(clusters: list[dict], hours: int) -> str:
 st.set_page_config(page_title="News Monitor!", page_icon="📰", layout="wide")
 
 i18n.init()  # 语言选择先于一切渲染(定制页/侧栏都要用)
+
+# 维护模式(?debug=1,或配置了 ADMIN_CODE 时 ?debug=<口令>):源管理与抓取诊断只在这里出现
+DEBUG = debug_allowed(st.query_params.get("debug"), _secret("ADMIN_CODE"))
 
 # --- 档案解析(必须先于一切数据加载;不带 ?profile= 即默认档案 = 原平台,零变化) ---
 _profile_err = None
@@ -1534,6 +1549,8 @@ if "baseline" not in st.session_state:
 
 with st.sidebar:
     st.header(i18n.t("settings"))
+    if DEBUG:
+        st.caption(i18n.t("debug_on"))
     i18n.render_toggle()
     if _profile_err:
         st.error(_profile_err)
@@ -1581,107 +1598,109 @@ with st.sidebar:
     st.divider()
     st.subheader(i18n.t("sources_header"))
 
-    # --- 按 lane 分组的启停/删除管理 ---
-    to_delete = None
-    by_lane: dict[str, list[int]] = {}
-    for i, src in enumerate(st.session_state.sources):
-        by_lane.setdefault(src.get("lane", "custom"), []).append(i)
-    for lane in LANE_LABELS:
-        idxs = by_lane.get(lane)
-        if not idxs:
-            continue
-        n_on = sum(1 for i in idxs if st.session_state.sources[i].get("enabled", True))
-        _lane_disp = i18n.LANE_EN.get(lane, lane) if i18n.is_en() else LANE_LABELS[lane]
-        with st.expander(f"{_lane_disp} ({n_on}/{len(idxs)})"):
-            for i in idxs:
-                src = st.session_state.sources[i]
-                # widget key 用「下标+源地址」:纯下标会在删除后错位套状态,
-                # 纯地址会在手写档案含重复 value 时撞 key 炸页面(评审确认)
-                skey = f"{i}_{src['value']}"
-                c1, c2 = st.columns([6, 1])
-                with c1:
-                    new_state = st.checkbox(src["name"], value=src.get("enabled", True),
-                                            key=f"en_{skey}")
-                    if new_state != src.get("enabled", True):
-                        src["enabled"] = new_state
-                        save_sources(st.session_state.sources)
-                        st.rerun()
-                with c2:
-                    if st.button("✕", key=f"del_{skey}", help=i18n.t("src_del_help")):
-                        to_delete = i
-    if to_delete is not None:
-        st.session_state.sources.pop(to_delete)
-        save_sources(st.session_state.sources)
-        st.rerun()
+    if DEBUG:
+        # --- 按 lane 分组的启停/删除管理 ---
+        to_delete = None
+        by_lane: dict[str, list[int]] = {}
+        for i, src in enumerate(st.session_state.sources):
+            by_lane.setdefault(src.get("lane", "custom"), []).append(i)
+        for lane in LANE_LABELS:
+            idxs = by_lane.get(lane)
+            if not idxs:
+                continue
+            n_on = sum(1 for i in idxs if st.session_state.sources[i].get("enabled", True))
+            _lane_disp = i18n.LANE_EN.get(lane, lane) if i18n.is_en() else LANE_LABELS[lane]
+            with st.expander(f"{_lane_disp} ({n_on}/{len(idxs)})"):
+                for i in idxs:
+                    src = st.session_state.sources[i]
+                    # widget key 用「下标+源地址」:纯下标会在删除后错位套状态,
+                    # 纯地址会在手写档案含重复 value 时撞 key 炸页面(评审确认)
+                    skey = f"{i}_{src['value']}"
+                    c1, c2 = st.columns([6, 1])
+                    with c1:
+                        new_state = st.checkbox(src["name"], value=src.get("enabled", True),
+                                                key=f"en_{skey}")
+                        if new_state != src.get("enabled", True):
+                            src["enabled"] = new_state
+                            save_sources(st.session_state.sources)
+                            st.rerun()
+                    with c2:
+                        if st.button("✕", key=f"del_{skey}", help=i18n.t("src_del_help")):
+                            to_delete = i
+        if to_delete is not None:
+            st.session_state.sources.pop(to_delete)
+            save_sources(st.session_state.sources)
+            st.rerun()
 
-    # --- 添加新源 ---
-    with st.expander(i18n.t("add_source")):
-        new_name = st.text_input(i18n.t("src_name"), placeholder="Kiel Institute")
-        new_type = st.radio(i18n.t("src_type"), ["rss", "gnews"], horizontal=True,
-                            help=i18n.t("src_type_help"))
-        if new_type == "rss":
-            new_value = st.text_input("Feed URL", placeholder="https://…/feed")
-        else:
-            new_value = st.text_input(i18n.t("src_query"), placeholder="site:example.com China when:1d")
-        new_lane = st.selectbox(i18n.t("src_lane"), options=list(LANE_LABELS), index=len(LANE_LABELS) - 1,
-                                format_func=lambda k: (i18n.LANE_EN.get(k, k) if i18n.is_en() else LANE_LABELS[k]))
-        new_filter = st.selectbox(
-            i18n.t("src_filter"), options=["china", "europe", "none"], index=0,
-            format_func=lambda v: i18n.t(f"src_filter_{v}"))
-        new_lang = st.selectbox(i18n.t("src_lang"), ["en", "de", "fr", "zh"], index=0,
-                                help=i18n.t("src_lang_help"))
-        if st.session_state.pop("add_ok_msg", None):
-            st.success(st.session_state.pop("add_ok_msg_text", i18n.t("src_added")))
-        if st.button(i18n.t("src_test_add")):
-            new_locale = {"fr": "fr", "de": "de", "zh": "zh"}.get(new_lang, "en")
-            if not new_name or not new_value:
-                st.warning(i18n.t("src_need_both"))
-            elif any(s["value"] == new_value for s in st.session_state.sources):
-                st.warning(i18n.t("src_dup"))
+        # --- 添加新源 ---
+        with st.expander(i18n.t("add_source")):
+            new_name = st.text_input(i18n.t("src_name"), placeholder="Kiel Institute")
+            new_type = st.radio(i18n.t("src_type"), ["rss", "gnews"], horizontal=True,
+                                help=i18n.t("src_type_help"))
+            if new_type == "rss":
+                new_value = st.text_input("Feed URL", placeholder="https://…/feed")
             else:
-                ok, msg = test_feed(new_type, new_value, new_locale)
-                if ok:
-                    entry = {
-                        "name": new_name, "type": new_type, "value": new_value,
-                        "lane": new_lane, "lang": new_lang, "filter": new_filter,
-                        "enabled": True,
-                    }
-                    if new_type == "gnews" and new_locale != "en":
-                        entry["gnews_locale"] = new_locale
-                    st.session_state.sources.append(entry)
-                    save_sources(st.session_state.sources)
-                    # st.rerun() 会吞掉本次的 st.success → 用 flag 留到下一轮显示
-                    st.session_state["add_ok_msg"] = True
-                    st.session_state["add_ok_msg_text"] = f"已添加: {msg}"
-                    st.rerun()
+                new_value = st.text_input(i18n.t("src_query"), placeholder="site:example.com China when:1d")
+            new_lane = st.selectbox(i18n.t("src_lane"), options=list(LANE_LABELS), index=len(LANE_LABELS) - 1,
+                                    format_func=lambda k: (i18n.LANE_EN.get(k, k) if i18n.is_en() else LANE_LABELS[k]))
+            new_filter = st.selectbox(
+                i18n.t("src_filter"), options=["china", "europe", "none"], index=0,
+                format_func=lambda v: i18n.t(f"src_filter_{v}"))
+            new_lang = st.selectbox(i18n.t("src_lang"), ["en", "de", "fr", "zh"], index=0,
+                                    help=i18n.t("src_lang_help"))
+            if st.session_state.pop("add_ok_msg", None):
+                st.success(st.session_state.pop("add_ok_msg_text", i18n.t("src_added")))
+            if st.button(i18n.t("src_test_add")):
+                new_locale = {"fr": "fr", "de": "de", "zh": "zh"}.get(new_lang, "en")
+                if not new_name or not new_value:
+                    st.warning(i18n.t("src_need_both"))
+                elif any(s["value"] == new_value for s in st.session_state.sources):
+                    st.warning(i18n.t("src_dup"))
                 else:
-                    st.error(msg)
+                    ok, msg = test_feed(new_type, new_value, new_locale)
+                    if ok:
+                        entry = {
+                            "name": new_name, "type": new_type, "value": new_value,
+                            "lane": new_lane, "lang": new_lang, "filter": new_filter,
+                            "enabled": True,
+                        }
+                        if new_type == "gnews" and new_locale != "en":
+                            entry["gnews_locale"] = new_locale
+                        st.session_state.sources.append(entry)
+                        save_sources(st.session_state.sources)
+                        # st.rerun() 会吞掉本次的 st.success → 用 flag 留到下一轮显示
+                        st.session_state["add_ok_msg"] = True
+                        st.session_state["add_ok_msg_text"] = f"已添加: {msg}"
+                        st.rerun()
+                    else:
+                        st.error(msg)
 
 # --- 抓取 ---
 clusters, health, n_items = fetch_all(json.dumps(st.session_state.sources), hours, TAXONOMY_FP)
 
 # --- 源健康状态(放在抓取之后,侧边栏尾部) ---
 with st.sidebar:
-    n_bad = sum(1 for h in health if not h["ok"])
-    with st.expander(i18n.t("fetch_status_bad", n=n_bad) if n_bad else i18n.t("fetch_status_ok")):
-        for h in health:
-            dot = "🟢" if h["ok"] else "🔴"
-            line = f"{dot} {h['name']} — {h['kept']}/{h['total']}条 · {h['secs']}s"
-            if h.get("fallback"):
-                line += " · " + i18n.t("fallback_used")
-            st.caption(line if h["ok"] else f"{line}\n{h['error']}")
-        st.caption(i18n.t("request_stats", **fetch_state.stats()))
-        try:
-            import gnews_decoder
-            _ds = gnews_decoder.stats()
-            _cd = i18n.t("decode_cooldown", m=_ds["cooldown_min"]) if _ds["cooldown_min"] else ""
-            st.caption(i18n.t("decode_stats", cached=_ds["cached"], trips=_ds["trips"], cd=_cd))
-            import stale_guard as _sg
-            _sgs = _sg.stats()
-            if _sgs["last_dropped"] or _sgs["verified_cached"]:
-                st.caption(i18n.t("stale_stats", n=_sgs["last_dropped"], v=_sgs["verified_cached"]))
-        except Exception:
-            pass
+    if DEBUG:
+        n_bad = sum(1 for h in health if not h["ok"])
+        with st.expander(i18n.t("fetch_status_bad", n=n_bad) if n_bad else i18n.t("fetch_status_ok")):
+            for h in health:
+                dot = "🟢" if h["ok"] else "🔴"
+                line = f"{dot} {h['name']} — {h['kept']}/{h['total']}条 · {h['secs']}s"
+                if h.get("fallback"):
+                    line += " · " + i18n.t("fallback_used")
+                st.caption(line if h["ok"] else f"{line}\n{h['error']}")
+            st.caption(i18n.t("request_stats", **fetch_state.stats()))
+            try:
+                import gnews_decoder
+                _ds = gnews_decoder.stats()
+                _cd = i18n.t("decode_cooldown", m=_ds["cooldown_min"]) if _ds["cooldown_min"] else ""
+                st.caption(i18n.t("decode_stats", cached=_ds["cached"], trips=_ds["trips"], cd=_cd))
+                import stale_guard as _sg
+                _sgs = _sg.stats()
+                if _sgs["last_dropped"] or _sgs["verified_cached"]:
+                    st.caption(i18n.t("stale_stats", n=_sgs["last_dropped"], v=_sgs["verified_cached"]))
+            except Exception:
+                pass
 
 # --- 过滤(来源类型 + 搜索) ---
 lanes_set = set(lanes_selected)

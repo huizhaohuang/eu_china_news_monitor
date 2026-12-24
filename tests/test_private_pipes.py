@@ -404,6 +404,7 @@ def test_n1_page_ok_and_rsshub_sources_shown_failed_when_unconfigured(net):
     at = AppTest.from_file(str(digest_push.APP), default_timeout=60)
     at.query_params["profile"] = profile_code.encode(
         {"regions": ["cn"], "domains": ["macro", "central-bank"], "source_types": ["gov"], "background": True})
+    at.query_params["debug"] = "1"                          # 健康面板只在维护模式出现
     at.run()
     assert not at.exception, at.exception
     lines = [c.value for c in at.sidebar.caption if "(RSSHub)" in c.value]
@@ -433,6 +434,7 @@ def test_n3_page_never_shows_host_or_key(net, monkeypatch):
     at = AppTest.from_file(str(digest_push.APP), default_timeout=60)
     at.query_params["profile"] = profile_code.encode(
         {"regions": ["cn"], "domains": ["macro", "central-bank"], "source_types": ["gov"], "background": True})
+    at.query_params["debug"] = "1"                          # 健康面板只在维护模式出现
     at.run()
     assert not at.exception, at.exception
     private_calls = [u for u in net.calls if "10.1.2.3" in u]

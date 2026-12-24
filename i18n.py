@@ -120,6 +120,8 @@ _TR: dict[str, tuple[str, str]] = {
 
     # --- 源管理(侧栏) ---
     "sources_header": ("监控源", "Sources"),
+    "debug_on": ("🛠 维护模式:源管理与抓取状态已开启,改动对所有人生效",
+                 "🛠 Maintenance mode: source management and fetch status on; changes apply to everyone"),
     "add_source": ("➕ 添加监控源", "➕ Add source"),
     "src_name": ("名称", "Name"),
     "src_type": ("类型", "Type"),
