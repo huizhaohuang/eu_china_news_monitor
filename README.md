@@ -35,7 +35,7 @@ First run creates `sources.json` (source config, editable in the sidebar) and
 | Link decoding | Google News redirect links are resolved server-side to real publisher URLs — so readers in mainland China can actually open them (budgeted, circuit-broken, silently falls back to the original link) |
 | Source-type filter | Inside every tab: Official / Mainstream / Trade media / WeChat mirrors / Newswires / Think tanks, with live counts |
 | Outlet demotion | Low-quality outlets (journalist-flagged) never front a cluster and don't count toward "independent outlets" — demoted, not deleted |
-| 📋 Digest | One-click Markdown digest (grouped by beat, Berlin timestamps), downloadable |
+| 📋 Digest | One-click Markdown digest (grouped by beat, local-time timestamps), downloadable |
 | 📮 Feedback | Front-page feedback widget delivering to the maintainer's inbox (Resend / webhook via `st.secrets`) |
 | Relevance gates | European general feeds must mention China; Chinese broad feeds must mention Europe; pre-scoped queries pass through |
 
