@@ -375,3 +375,73 @@ def test_n2_page_shows_one_card(net, monkeypatch):
     card = f"**[{STORY}]("
     per_tab = [sum(card in m.value for m in tab.markdown) for tab in at.tabs]
     assert max(per_tab) == 1 and sum(per_tab) >= 1, per_tab
+
+
+# ---------------------------------------------------------------- 注册表与整页(任务 5)
+
+def registry_sources() -> list[dict]:
+    from pathlib import Path
+    reg = Path(__file__).resolve().parent.parent / "source_registry.json"
+    return json.loads(reg.read_text(encoding="utf-8"))["sources"]
+
+
+def test_registry_private_values_carry_no_host():
+    srcs = registry_sources()
+    rsshub = [s for s in srcs if s["value"].startswith("rsshub:")]
+    assert len(rsshub) == 6
+    assert all(s["value"].startswith("rsshub:/") and s.get("outlet") for s in rsshub)
+    for s in srcs:
+        if s.get("fallback"):
+            assert s["fallback"].startswith(("rsshub:/", "w2r:")), s["name"]
+        assert "rsshub" not in s["value"].lower() or s["value"].startswith("rsshub:/"), s["name"]
+
+
+def test_n1_page_ok_and_rsshub_sources_shown_failed_when_unconfigured(net):
+    """未配置 RSSHUB_HOST:真实注册表、国内区域档案,页面正常,rsshub 源显示为失败。"""
+    from streamlit.testing.v1 import AppTest
+    import digest_push
+    import profile_code
+    at = AppTest.from_file(str(digest_push.APP), default_timeout=60)
+    at.query_params["profile"] = profile_code.encode(
+        {"regions": ["cn"], "domains": ["macro", "central-bank"], "source_types": ["gov"], "background": True})
+    at.run()
+    assert not at.exception, at.exception
+    lines = [c.value for c in at.sidebar.caption if "(RSSHub)" in c.value]
+    assert len(lines) == 6, lines
+    assert all(l.startswith("🔴") and l.endswith("未配置 RSSHUB_HOST") for l in lines)
+    assert not any(".invalid" in u for u in net.calls)
+    assert any("chinanews.com.cn/rss/scroll-news.xml" in u for u in net.calls)   # 直连源照常抓
+
+
+def test_n3_page_never_shows_host_or_key(net, monkeypatch):
+    """整页:私有实例全部报错(错误文字自带网址),侧边栏健康面板、计数、正文都搜不到主机和密钥。"""
+    from urllib.parse import urlparse
+    from streamlit.testing.v1 import AppTest
+    import digest_push
+    import profile_code
+    monkeypatch.setenv("RSSHUB_HOST", RSSHUB_HOST)
+    monkeypatch.setenv("RSSHUB_KEY", RSSHUB_KEY)
+    monkeypatch.setenv("W2R_HOST", W2R_HOST)
+
+    def handler(url, headers):
+        p = urlparse(url)
+        if p.hostname in ("10.1.2.3", "10.9.8.7"):
+            raise requests.ConnectionError(f"HTTPConnectionPool(host='{p.hostname}', port={p.port}): "
+                                           f"Max retries exceeded with url: {p.path}?{p.query}")
+        return FakeNet._default(url, headers)
+    net.handler = handler
+    at = AppTest.from_file(str(digest_push.APP), default_timeout=60)
+    at.query_params["profile"] = profile_code.encode(
+        {"regions": ["cn"], "domains": ["macro", "central-bank"], "source_types": ["gov"], "background": True})
+    at.run()
+    assert not at.exception, at.exception
+    private_calls = [u for u in net.calls if "10.1.2.3" in u]
+    assert len(private_calls) == 6                            # 6 个 rsshub 源确实请求了私有实例
+    codes = [urlparse(u).query.split("code=")[1] for u in private_calls]
+    lines = [c.value for c in at.sidebar.caption if "(RSSHub)" in c.value]
+    assert len(lines) == 6 and all(l.endswith("ConnectionError") for l in lines), lines
+    page = json.dumps([e.value for kind in ("caption", "markdown", "error", "warning", "info", "text")
+                       for e in getattr(at, kind)]
+                      + [e.value for kind in ("caption", "markdown") for e in getattr(at.sidebar, kind)],
+                      ensure_ascii=False, default=str)
+    assert_clean(page, ("10.1.2.3", RSSHUB_KEY, *codes, *W2R_FORMS))
