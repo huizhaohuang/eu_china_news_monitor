@@ -1575,10 +1575,14 @@ with st.sidebar:
                 st.query_params.pop("profile", None)
             st.rerun()
     hours = st.slider(i18n.t("hours"), 6, 72, 24, step=6)
-    lanes_selected = st.multiselect(
-        i18n.t("lanes"), options=list(LANE_LABELS), default=list(LANE_LABELS),
-        format_func=lambda k: (i18n.LANE_EN.get(k, k) if i18n.is_en() else LANE_LABELS[k]),
-    )
+    if P3_CODE:
+        # 个人页不按国别筛:p3 源的 lane 全在 LANE_LABELS 内,全选与旧默认逐条等价
+        lanes_selected = list(LANE_LABELS)
+    else:
+        lanes_selected = st.multiselect(
+            i18n.t("lanes"), options=list(LANE_LABELS), default=list(LANE_LABELS),
+            format_func=lambda k: (i18n.LANE_EN.get(k, k) if i18n.is_en() else LANE_LABELS[k]),
+        )
     search = st.text_input(i18n.t("search"), placeholder="BYD、Nexperia、seltene Erden …")
     c1, c2 = st.columns(2)
     with c1:
@@ -1827,7 +1831,7 @@ for tab, (label, rows) in zip(tabs, tab_defs):
             if label.startswith("⚡"):
                 st.info(i18n.t("hot_empty", h=BREAKING_WINDOW_H))
             else:
-                st.info(i18n.t("tab_empty"))
+                st.info(i18n.t("tab_empty_p3" if P3_CODE else "tab_empty"))
             continue
         if label.startswith("⚡"):
             st.caption(i18n.t("hot_caption", h=BREAKING_WINDOW_H))

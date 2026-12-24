@@ -57,6 +57,8 @@ _TR: dict[str, tuple[str, str]] = {
                   "No breaking-signal or multi-source stories in the last {h}h."),
     "tab_empty": ("该类别暂无报道。可放宽时间窗或检查来源类型筛选。",
                   "No stories in this category. Try a wider time window or check lane filters."),
+    "tab_empty_p3": ("该类别暂无报道。可放宽时间窗,或检查侧栏搜索词。",
+                     "No stories in this category. Try a wider time window or check the sidebar search."),
     "hot_caption": ("突发信号词或 ≥2 家独立媒体同题报道 · 最近 {h}h",
                     "Breaking keywords or ≥2 independent outlets on the same story · last {h}h"),
     "stype_all": ("全部 {n}", "All {n}"),

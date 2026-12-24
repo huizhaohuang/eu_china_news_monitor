@@ -158,3 +158,42 @@ def test_p1_3_default_desk_readonly_list_groups_by_lane(net, head_ns):
 def test_p1_3_debug_shows_manager_not_readonly_list(net):
     at = run_page(debug="1")
     assert not any(e.label.startswith("本页在用的") for e in at.sidebar.expander)
+
+
+# ---------------------------------------------------------------- P1-3 个人页无国别筛选
+
+def test_p1_3_p3_has_no_lane_multiselect(net, head_ns):
+    at = run_page(cfg=P3_WIDE)
+    assert not [m for m in at.sidebar.multiselect if m.label == "来源类型"]
+    lane_labels = set(head_ns["LANE_LABELS"].values())
+    sidebar_text = [e.label for e in at.sidebar.expander] + [m.label for m in at.sidebar.multiselect] \
+        + [c.value for kind in ("caption", "markdown") for c in getattr(at.sidebar, kind)]
+    # "🎓 智库"两套标签共用(只读列表里的口径组名),不算国别
+    leaked = {lab for lab in lane_labels - set(head_ns["STYPE_LABELS"].values())
+              for txt in sidebar_text if lab in txt}
+    assert not leaked, leaked
+
+
+def test_p1_3_default_desk_keeps_lane_multiselect(net):
+    at = run_page(p3=False)
+    assert [m for m in at.sidebar.multiselect if m.label == "来源类型"]
+
+
+# ---------------------------------------------------------------- P1-5 旧书签照常打开
+
+# 2026-12-24 用 profile_code.encode 生成后写死:模拟改版前存下的书签,不随编码器变化
+OLD_BOOKMARK = "p3.eNqrVipTsjLWUSpSsopWSlWK1VFKAbFSMpV0lEpKQPxiED8dxEpKV7IyqAUARhQM7w"
+
+
+def test_p1_5_old_p3_bookmark_still_opens(net, make_ns):
+    import re
+    at = run_page(p3=False, profile=OLD_BOOKMARK)
+    assert "我的条线" in at.title[0].value
+    ns = make_ns()
+    cfg, notices = profile_code.decode(OLD_BOOKMARK)
+    assert cfg is not None and not notices
+    ns["apply_packs_config"](cfg)
+    expected = ["⚡"] + [f"{c['emoji']} {c['zh']}" for c in ns["CATEGORIES"]]
+    got = [re.sub(r" \d+$", "", t.label) for t in at.tabs]
+    assert got[0].startswith("⚡") and got[1:len(expected)] == expected[1:], got
+    assert any("贸易" in g for g in got) and any("外交" in g for g in got)
