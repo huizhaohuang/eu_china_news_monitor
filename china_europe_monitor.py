@@ -47,7 +47,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse
 from zoneinfo import ZoneInfo
 
 import feedparser
@@ -786,6 +786,65 @@ def gnews_url(query: str, hours: int, locale: str = "en") -> str:
     return base.format(q=quote_plus(query))
 
 
+def _secret(name: str) -> str:
+    """私有配置(私有实例主机、访问密钥):先 st.secrets,再环境变量;都没有返回空串。
+    这些值只活在运行环境里,公开仓库和任何页面输出里都不能出现。"""
+    val = ""
+    try:
+        val = st.secrets.get(name, "")
+    except Exception:
+        pass
+    return str(val or os.environ.get(name, "") or "").strip()
+
+
+def _host_forms(raw: str) -> set[str]:
+    """一个主机写法的全部形态:带端口 + 不带端口。requests 的报错里两种都会出现
+    (`host='1.2.3.4', port=1200` 与 `http://1.2.3.4:1200/…`),脱敏必须两种都认。"""
+    if not raw:
+        return set()
+    try:
+        p = urlparse(raw if "://" in raw else f"//{raw}")
+        forms = {p.netloc.lower(), (p.hostname or "").lower()}
+    except ValueError:
+        forms = {raw.lower()}
+    return {f for f in forms if f}
+
+
+def _private_hosts() -> set[str]:
+    """已配置的私有实例主机(w2r 公众号实例、自建 RSSHub)的全部写法。"""
+    return _host_forms(_secret("W2R_HOST")) | _host_forms(_secret("RSSHUB_HOST"))
+
+
+_CODE_RE = re.compile(r"(code=)[0-9a-fA-F]{32}")
+
+
+def _scrub(text: str) -> str:
+    """兜底脱敏:任何已配置的私有主机/密钥原文,以及 RSSHub 路由凭证 code=,一律替换。"""
+    for s in sorted(_private_hosts() | {_secret("RSSHUB_KEY")} - {""}, key=len, reverse=True):
+        text = re.sub(re.escape(s), "‹hidden›", text, flags=re.I)
+    return _CODE_RE.sub(r"\1‹hidden›", text)
+
+
+def _fetch_error(exc: Exception, url: str, text: str | None = None) -> str:
+    """抓取错误的展示文字(健康面板/添加源提示)。
+
+    私有实例的地址只给异常类型和状态码:requests 的异常文字自带完整网址和主机名。
+    公开源保持原文(text 缺省为「类型: 前 160 字」),只过一遍兜底脱敏。"""
+    if _host_forms(url) & _private_hosts():
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        return type(exc).__name__ + (f": HTTP {status}" if status else "")
+    return _scrub(text if text is not None else f"{type(exc).__name__}: {str(exc)[:160]}")
+
+
+def _unconfigured(url: str) -> str | None:
+    """私有源未配置主机时展开成保留域名 .invalid:返回给用户看的原因,不发请求。"""
+    host = urlparse(url).hostname or ""
+    if not host.endswith(".invalid"):
+        return None
+    name = host.split("-host-not-configured")[0].upper() if "-host-not-configured" in host else "私有源"
+    return f"未配置 {name}_HOST"
+
+
 def _expand_w2r(value: str) -> str:
     """微信公众号源(Wechat2RSS 私有实例)的地址展开。
 
@@ -794,12 +853,7 @@ def _expand_w2r(value: str) -> str:
     保留域名 .invalid → 抓取按"源失败"记入 health,公开克隆不炸也不泄露。"""
     if not value.startswith("w2r:"):
         return value
-    host = ""
-    try:
-        host = st.secrets.get("W2R_HOST", "")
-    except Exception:
-        pass
-    host = host or os.environ.get("W2R_HOST", "") or "w2r-host-not-configured.invalid"
+    host = _secret("W2R_HOST") or "w2r-host-not-configured.invalid"
     return f"http://{host}/feed/{value[4:]}.xml"
 
 
@@ -896,12 +950,14 @@ def _fetch_raw(url: str) -> bytes:
     """按 URL 缓存原始响应,全站共享;词表、闸门、时间窗不同的档案都复用同一份。
 
     失败抛 FetchFailed 且不进本缓存,只在 fetch_state 记 60 秒。"""
+    if (why := _unconfigured(url)):
+        raise fetch_state.FetchFailed(why)          # 按源失败,不发请求、不记负缓存
     fetch_state.check_recent_failure(url)
     try:
         resp = _http_get(url)
         resp.raise_for_status()
     except Exception as exc:  # noqa: BLE001
-        msg = f"{type(exc).__name__}: {str(exc)[:160]}"
+        msg = _fetch_error(exc, url)                # 私有实例只留类型+状态码,不带网址
         fetch_state.record_failure(url, msg)
         raise fetch_state.FetchFailed(msg) from None
     fetch_state.record_success(url)
@@ -914,12 +970,14 @@ def test_feed(src_type: str, value: str, locale: str = "en") -> tuple[bool, str]
         url = GNEWS_LOCALES.get(locale, GNEWS_BASE).format(q=quote_plus(value))
     else:
         url = _expand_w2r(value)
+    if (why := _unconfigured(url)):
+        return False, f"抓取失败: {why}"
     try:
         r = _http_get(url)
         r.raise_for_status()
         parsed = feedparser.parse(r.content)
     except Exception as exc:  # noqa: BLE001
-        return False, f"抓取失败: {exc}"
+        return False, f"抓取失败: {_fetch_error(exc, url, str(exc))}"
     if parsed.bozo and not parsed.entries:
         return False, "无法解析为有效的 RSS/Atom feed"
     if not parsed.entries:
@@ -944,7 +1002,7 @@ def fetch_one(src: dict, hours: int) -> tuple[list[dict], dict]:
         health["secs"] = round(time.time() - t0, 1)
         return [], health
     except Exception as exc:  # noqa: BLE001
-        health["error"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+        health["error"] = _fetch_error(exc, url)
         health["secs"] = round(time.time() - t0, 1)
         return [], health
     if parsed.bozo and not parsed.entries:
