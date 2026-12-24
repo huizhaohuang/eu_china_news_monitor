@@ -1598,6 +1598,26 @@ with st.sidebar:
     st.divider()
     st.subheader(i18n.t("sources_header"))
 
+    if not DEBUG:
+        # --- 普通模式:只读源列表(个人页按口径分组,默认台按 lane 分组),默认折叠 ---
+        _on = [s for s in st.session_state.sources if s.get("enabled", True)]
+        if P3_CODE:
+            _gkey = lambda s: s.get("stype") if s.get("stype") in STYPE_LABELS else "_other"
+            _gname = lambda g: i18n.STYPE_EN[g] if i18n.is_en() else STYPE_LABELS[g]
+            _order = list(STYPE_LABELS)
+        else:
+            _gkey = lambda s: s.get("lane", "custom") if s.get("lane", "custom") in LANE_LABELS else "_other"
+            _gname = lambda g: i18n.LANE_EN.get(g, g) if i18n.is_en() else LANE_LABELS[g]
+            _order = list(LANE_LABELS)
+        with st.expander(i18n.t("src_used", n=len(_on))):
+            for _g in _order + ["_other"]:
+                _names = [s["name"] for s in _on if _gkey(s) == _g]
+                if _names:
+                    _gl = i18n.t("src_group_other") if _g == "_other" else _gname(_g)
+                    st.markdown(f"**{_gl}** ({len(_names)})")
+                    st.caption(" · ".join(_names))
+            st.caption(i18n.t("src_suggest"))
+
     if DEBUG:
         # --- 按 lane 分组的启停/删除管理 ---
         to_delete = None

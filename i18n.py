@@ -120,6 +120,9 @@ _TR: dict[str, tuple[str, str]] = {
 
     # --- 源管理(侧栏) ---
     "sources_header": ("监控源", "Sources"),
+    "src_used": ("本页在用的 {n} 个源", "{n} sources on this page"),
+    "src_group_other": ("其他", "Other"),
+    "src_suggest": ("想加源?用页面上方的 📮 反馈", "Want a source added? Use 📮 Feedback at the top of the page"),
     "debug_on": ("🛠 维护模式:源管理与抓取状态已开启,改动对所有人生效",
                  "🛠 Maintenance mode: source management and fetch status on; changes apply to everyone"),
     "add_source": ("➕ 添加监控源", "➕ Add source"),

@@ -20,6 +20,9 @@ import stale_guard
 
 REPO = Path(__file__).resolve().parent.parent
 P3_CFG = {"regions": ["cn-eu"], "domains": ["trade-tariff"], "source_types": ["gov"], "background": False}
+# 覆盖 5 种口径、含德/法媒 lane 的宽配置:只读分组与"无国别标签"的断言才有意义
+P3_WIDE = {"regions": ["cn-eu", "cn"], "domains": ["trade-tariff", "semiconductor"],
+           "source_types": ["gov", "industry", "thinktank"], "background": True}
 ADD_SOURCE = "➕ 添加监控源"
 
 
@@ -52,13 +55,13 @@ def net(monkeypatch):
     return n
 
 
-def run_page(*, p3: bool = True, debug: str | None = None, admin: str = "", **qp):
+def run_page(*, p3: bool = True, cfg: dict = P3_CFG, debug: str | None = None, admin: str = "", **qp):
     """打开页面。admin 显式传进 at.secrets:测试不读本机 secrets.toml 里的 ADMIN_CODE。"""
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(digest_push.APP), default_timeout=60)
     at.secrets["ADMIN_CODE"] = admin
     if p3:
-        at.query_params["profile"] = profile_code.encode(P3_CFG)
+        at.query_params["profile"] = profile_code.encode(cfg)
     if debug is not None:
         at.query_params["debug"] = debug
     for k, v in qp.items():
@@ -119,3 +122,39 @@ def test_p1_2_debug_param_shows_maintenance(net, p3):
 def test_p1_2_admin_code_replaces_debug_1(net):
     assert not any(maint_controls(run_page(debug="1", admin="s3cret")).values())
     assert all(maint_controls(run_page(debug="s3cret", admin="s3cret")).values())
+
+
+# ---------------------------------------------------------------- P1-3 只读源列表
+
+def readonly_list(at):
+    exps = [e for e in at.sidebar.expander if e.label.startswith("本页在用的")]
+    assert len(exps) == 1, [e.label for e in at.sidebar.expander]
+    exp = exps[0]
+    groups = {m.value.split("**")[1] for m in exp.markdown if m.value.startswith("**")}
+    return exp, groups
+
+
+def test_p1_3_p3_readonly_list_groups_by_stype(net, head_ns):
+    at = run_page(cfg=P3_WIDE)
+    exp, groups = readonly_list(at)
+    assert exp.proto.expanded is False                      # 默认折叠
+    stypes = {s["stype"] for s in at.session_state["sources"] if s.get("enabled", True)}
+    assert len(stypes) >= 4
+    assert groups == {head_ns["STYPE_LABELS"][t] for t in stypes}
+    country = {head_ns["LANE_LABELS"][k] for k in ("de-media", "fr-media", "eu-brussels", "cn-media")}
+    assert not groups & country                             # 不按国别分组("🎓 智库"两套共用,不算)
+    assert any("📮" in c.value for c in exp.caption)
+    n_on = sum(1 for s in at.session_state["sources"] if s.get("enabled", True))
+    assert exp.label == f"本页在用的 {n_on} 个源"
+
+
+def test_p1_3_default_desk_readonly_list_groups_by_lane(net, head_ns):
+    at = run_page(p3=False)
+    _, groups = readonly_list(at)
+    lanes = {s.get("lane", "custom") for s in at.session_state["sources"] if s.get("enabled", True)}
+    assert groups == {head_ns["LANE_LABELS"][l] for l in lanes}
+
+
+def test_p1_3_debug_shows_manager_not_readonly_list(net):
+    at = run_page(debug="1")
+    assert not any(e.label.startswith("本页在用的") for e in at.sidebar.expander)
