@@ -4,6 +4,7 @@ P1-1 普通模式看不到维护功能;P1-2 ?debug=1(或 ADMIN_CODE 口令)才�
 P1-3 个人页源列表只读、无国别筛选;P1-4 时间按读者时区;P1-5 旧链接照常打开。
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -186,7 +187,6 @@ OLD_BOOKMARK = "p3.eNqrVipTsjLWUSpSsopWSlWK1VFKAbFSMpV0lEpKQPxiED8dxEpKV7IyqAUAR
 
 
 def test_p1_5_old_p3_bookmark_still_opens(net, make_ns):
-    import re
     at = run_page(p3=False, profile=OLD_BOOKMARK)
     assert "我的条线" in at.title[0].value
     ns = make_ns()
@@ -197,3 +197,91 @@ def test_p1_5_old_p3_bookmark_still_opens(net, make_ns):
     got = [re.sub(r" \d+$", "", t.label) for t in at.tabs]
     assert got[0].startswith("⚡") and got[1:len(expected)] == expected[1:], got
     assert any("贸易" in g for g in got) and any("外交" in g for g in got)
+
+
+# ---------------------------------------------------------------- P1-4 读者时区
+
+@pytest.mark.parametrize("name", [None, "", "Mars/Olympus", "../etc/passwd"])
+def test_reader_tz_falls_back_to_beijing(head_ns, name):
+    assert head_ns["reader_tz"](name).key == "Asia/Shanghai"
+
+
+def test_reader_tz_accepts_valid_zone(head_ns):
+    assert head_ns["reader_tz"]("Europe/Berlin").key == "Europe/Berlin"
+
+
+@pytest.mark.parametrize("key, city", [
+    ("Asia/Shanghai", None), ("Asia/Chongqing", None), ("Asia/Harbin", None), ("PRC", None),
+    ("Europe/Berlin", "Berlin"), ("America/New_York", "New York"), ("UTC", "UTC"),
+    ("Asia/Hong_Kong", "Hong Kong"),
+])
+def test_tz_city(head_ns, key, city):
+    from zoneinfo import ZoneInfo
+    assert head_ns["tz_city"](ZoneInfo(key)) == city
+
+
+
+def _fixed_story_net(net):
+    """所有源都返回同一篇稿子(同链接 → 聚成一张卡),发布时间取整到分钟、在 24h 窗内。"""
+    import email.utils
+    from datetime import datetime, timedelta, timezone
+    from fake_feeds import Resp
+    t0 = (datetime.now(timezone.utc) - timedelta(hours=3)).replace(second=0, microsecond=0)
+    body = ('<?xml version="1.0"?><rss version="2.0"><channel><title>f</title>'
+            '<item><title>China and EU resume trade talks on tariffs</title>'
+            '<link>https://pub.example/fixed-story</link>'
+            f'<pubDate>{email.utils.format_datetime(t0)}</pubDate></item></channel></rss>').encode()
+    net.handler = lambda url, headers: Resp(body)
+    return t0
+
+
+def _set_browser_tz(monkeypatch, name):
+    monkeypatch.setattr(type(st.context), "timezone", property(lambda self: name))
+
+
+def _cards(at) -> list[str]:
+    return sorted(m.value for m in at.markdown if "**[" in m.value)
+
+
+@pytest.mark.parametrize("browser_tz, zone, label", [
+    ("Asia/Shanghai", "Asia/Shanghai", "北京时间"),
+    ("Europe/Berlin", "Europe/Berlin", "Berlin"),
+    (None, "Asia/Shanghai", "北京时间"),
+])
+def test_p1_4_card_time_in_reader_zone(net, monkeypatch, browser_tz, zone, label):
+    from zoneinfo import ZoneInfo
+    t0 = _fixed_story_net(net)
+    _set_browser_tz(monkeypatch, browser_tz)
+    at = run_page()
+    want = f"{t0.astimezone(ZoneInfo(zone)):%a %d %b %H:%M} {label}"
+    metas = [c.value for c in at.caption if want in c.value]
+    assert metas, (want, [c.value for c in at.caption])
+    summary = at.caption[0].value
+    assert re.search(rf"更新于 \d\d:\d\d {label}( ·|$)", summary) and "缓存" not in summary, summary
+
+
+def test_p1_4_timezone_not_in_cache_key(net, monkeypatch):
+    _fixed_story_net(net)
+    _set_browser_tz(monkeypatch, "Asia/Shanghai")
+    first = run_page()
+    before = net.total
+    assert before > 0
+    _set_browser_tz(monkeypatch, "Europe/Berlin")
+    second = run_page()
+    assert net.total == before                              # 换时区不重抓
+    assert _cards(first) == _cards(second) and _cards(first)
+
+
+def test_p1_4_digest_push_output_still_berlin():
+    """digest_push 调 build_digest(clusters, hours):默认参数仍是柏林,推送输出不变。"""
+    from datetime import datetime, timedelta, timezone
+    ns = digest_push.load_monitor_logic()
+    now = datetime.now(timezone.utc)
+    item = {"title": "t", "link": "https://x.example/1", "outlet": "X", "time": now - timedelta(hours=1),
+            "primary": ns["CATEGORIES"][0]["id"]}
+    cl = {"rep": item, "items": [item], "n": 1, "breaking": False, "diversity": 1}
+    md = ns["build_digest"]([cl], 24)
+    first = md.splitlines()[0]
+    assert first.startswith("# 中欧监测早报 · ") and first.endswith(" (Berlin)"), first
+    berlin = item["time"].astimezone(ns["BERLIN"])
+    assert f"**{berlin:%d日%H:%M}**" in md

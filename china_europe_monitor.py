@@ -50,7 +50,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, quote_plus, urlparse
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import feedparser
 import requests
@@ -1448,18 +1448,43 @@ def debug_allowed(param: str | None, admin_code: str | None) -> bool:
     return hmac.compare_digest(param, admin_code)
 
 
+# 读者时区:只用于渲染(卡片时间、早报、文件名),不进抓取、缓存键或会话里的源
+CN_TZ = "Asia/Shanghai"
+_CN_TZ_ALIASES = {"Asia/Shanghai", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin", "PRC"}
+
+
+def reader_tz(name: str | None) -> ZoneInfo:
+    """浏览器报来的 IANA 时区名 → ZoneInfo;拿不到或无效时按北京时间(读者主体在国内)。"""
+    if not name:
+        return ZoneInfo(CN_TZ)
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo(CN_TZ)
+
+
+def tz_city(tz: ZoneInfo) -> str | None:
+    """时区的显示名:北京时间返回 None(由界面按语言显示"北京时间");
+    其他取 IANA 键末段,如 Europe/Berlin → Berlin、America/New_York → New York。"""
+    key = getattr(tz, "key", None) or str(tz)
+    if key in _CN_TZ_ALIASES:
+        return None
+    return key.rsplit("/", 1)[-1].replace("_", " ")
+
+
 # ---------------------------------------------------------------------------
 # 4. 早报摘要导出(Markdown,按主题分组)
 # ---------------------------------------------------------------------------
 
-def build_digest(clusters: list[dict], hours: int) -> str:
-    now = datetime.now(BERLIN)
-    lines = [f"# 中欧监测早报 · {now:%Y-%m-%d %H:%M} (Berlin)",
+def build_digest(clusters: list[dict], hours: int, tz: ZoneInfo = BERLIN, tz_label: str = "Berlin") -> str:
+    # 默认参数 = 柏林:digest_push.py 的推送输出保持逐字节不变
+    now = datetime.now(tz)
+    lines = [f"# 中欧监测早报 · {now:%Y-%m-%d %H:%M} ({tz_label})",
              f"_时间窗 {hours}h · 由 China-Europe Monitor 生成_", ""]
 
     def fmt(cl):
         it = cl["rep"]
-        t = it["time"].astimezone(BERLIN)
+        t = it["time"].astimezone(tz)
         extra = f"(+{cl['n'] - 1}家)" if cl["n"] > 1 else ""
         return f"- **{t:%d日%H:%M}** [{it['title']}]({it['link']}) — {it['outlet']} {extra}"
 
@@ -1490,6 +1515,9 @@ i18n.init()  # 语言选择先于一切渲染(定制页/侧栏都要用)
 
 # 维护模式(?debug=1,或配置了 ADMIN_CODE 时 ?debug=<口令>):源管理与抓取诊断只在这里出现
 DEBUG = debug_allowed(st.query_params.get("debug"), _secret("ADMIN_CODE"))
+# 读者时区(浏览器上报;拿不到按北京时间):只在渲染时用
+READER_TZ = reader_tz(st.context.timezone)
+TZ_LABEL = tz_city(READER_TZ) or i18n.t("tz_beijing")
 
 # --- 档案解析(必须先于一切数据加载;不带 ?profile= 即默认档案 = 原平台,零变化) ---
 _profile_err = None
@@ -1745,7 +1773,7 @@ visible = [c for c in clusters if _visible(c)]
 st.title("📰 News Monitor!" + (f" · {PROFILE}" if PROFILE else ""))
 st.caption(
     i18n.t("summary_caption", groups=len(visible), items=n_items, hours=hours,
-           ts=f"{datetime.now(BERLIN):%Y-%m-%d %H:%M}")
+           ts=f"{datetime.now(READER_TZ):%H:%M}", tz=TZ_LABEL)
     + (i18n.t("summary_profile", p=PROFILE) if PROFILE else "")
 )
 # 反馈上下文用固定中文标签,不随 UI 语言变 —— 维护者收件箱里保持一致好归类
@@ -1753,10 +1781,10 @@ feedback.render(context="我的条线" if P3_CODE else (PROFILE or "默认监测
 
 # --- 早报摘要 ---
 if st.session_state.get("show_digest"):
-    digest_md = build_digest(visible, hours)
+    digest_md = build_digest(visible, hours, READER_TZ, TZ_LABEL)
     with st.expander(i18n.t("digest_expander"), expanded=True):
         st.download_button(i18n.t("digest_download"), digest_md,
-                           file_name=f"digest_{datetime.now(BERLIN):%Y%m%d_%H%M}.md")
+                           file_name=f"digest_{datetime.now(READER_TZ):%Y%m%d_%H%M}.md")
         st.code(digest_md, language="markdown")
         if st.button(i18n.t("digest_collapse")):
             st.session_state.show_digest = False
@@ -1781,7 +1809,7 @@ MAX_CARDS = 60
 
 def render_cluster(cl: dict) -> None:
     rep = cl["rep"]
-    local = rep["time"].astimezone(BERLIN)
+    local = rep["time"].astimezone(READER_TZ)
     badges = ""
     if cl["breaking"]:
         badges += "🔴 "
@@ -1789,7 +1817,7 @@ def render_cluster(cl: dict) -> None:
         badges += "🆕 "
     with st.container(border=True):
         st.markdown(f"{badges}**[{rep['title']}]({rep['link']})**")
-        meta = f"{rep['outlet']} · {local:%a %d %b %H:%M}"
+        meta = f"{rep['outlet']} · {local:%a %d %b %H:%M} {TZ_LABEL}"
         if rep.get("stype") in STYPE_LABELS:
             _st = rep["stype"]
             meta += " · " + (i18n.STYPE_EN[_st] if i18n.is_en() else STYPE_LABELS[_st])
@@ -1806,9 +1834,9 @@ def render_cluster(cl: dict) -> None:
         if cl["n"] > 1:
             # rep 经降权规则挑选,未必是 items[0] —— 按身份排除,不能按位置切
             with st.expander(i18n.t("related", n=cl["n"] - 1, outlet=cl["items"][0]["outlet"],
-                                    time=f"{cl['items'][0]['time'].astimezone(BERLIN):%H:%M}")):
+                                    time=f"{cl['items'][0]['time'].astimezone(READER_TZ):%H:%M}")):
                 for it in (i for i in cl["items"] if i is not rep):
-                    t = it["time"].astimezone(BERLIN)
+                    t = it["time"].astimezone(READER_TZ)
                     st.markdown(f"- [{it['title']}]({it['link']}) — {it['outlet']} · {t:%a %H:%M}")
 
 

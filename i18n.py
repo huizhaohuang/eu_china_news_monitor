@@ -45,8 +45,9 @@ _TR: dict[str, tuple[str, str]] = {
                     "🕰 stale-news blocked {n} · {v} links verified"),
 
     # --- 主区 ---
-    "summary_caption": ("{groups} 组报道({items} 条)· 过去 {hours}h · 更新于 {ts} Berlin · 缓存 10 分钟",
-                        "{groups} story groups ({items} items) · last {hours}h · updated {ts} Berlin · 10-min cache"),
+    "summary_caption": ("{groups} 组报道({items} 条)· 过去 {hours}h · 更新于 {ts} {tz}",
+                        "{groups} story groups ({items} items) · last {hours}h · updated {ts} {tz}"),
+    "tz_beijing": ("北京时间", "Beijing time"),
     "summary_profile": (" · 档案 {p}", " · profile {p}"),
     "digest_expander": ("📋 早报摘要(Markdown,可直接粘贴)", "📋 Digest (Markdown, copy-ready)"),
     "digest_download": ("⬇️ 下载 .md", "⬇️ Download .md"),
