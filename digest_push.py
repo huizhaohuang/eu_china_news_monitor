@@ -88,7 +88,7 @@ def md_to_html(md: str) -> str:
       a{{color:#7ab8f5}} h2{{border-color:#333}}}}
 </style></head><body>
 {body}
-<a class="dash" href="{DASHBOARD_URL}">打开完整监测台 →</a>
+<a class="dash" href="{DASHBOARD_URL}/?desk=cn-eu">打开完整监测台 →</a>
 </body></html>"""
 
 

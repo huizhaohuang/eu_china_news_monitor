@@ -63,6 +63,8 @@ def run_page(*, p3: bool = True, cfg: dict = P3_CFG, debug: str | None = None, a
     at.secrets["ADMIN_CODE"] = admin
     if p3:
         at.query_params["profile"] = profile_code.encode(cfg)
+    elif "profile" not in qp:
+        at.query_params["desk"] = "cn-eu"                    # P2 起默认台在 ?desk=cn-eu
     if debug is not None:
         at.query_params["debug"] = debug
     for k, v in qp.items():
@@ -191,7 +193,8 @@ def test_p1_5_old_p3_bookmark_still_opens(net, make_ns):
     assert "我的条线" in at.title[0].value
     ns = make_ns()
     cfg, notices = profile_code.decode(OLD_BOOKMARK)
-    assert cfg is not None and not notices
+    assert cfg is not None and notices[0].startswith("此链接来自旧版条线体系")   # P2 起旧码会迁移
+    assert any(i.value.startswith("此链接来自旧版条线体系") for i in at.sidebar.info)
     ns["apply_packs_config"](cfg)
     expected = ["⚡"] + [f"{c['emoji']} {c['zh']}" for c in ns["CATEGORIES"]]
     got = [re.sub(r" \d+$", "", t.label) for t in at.tabs]

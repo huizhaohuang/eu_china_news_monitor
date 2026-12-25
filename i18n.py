@@ -68,33 +68,27 @@ _TR: dict[str, tuple[str, str]] = {
     "related": ("相关报道 ({n}) — 首发: {outlet} {time}", "Related ({n}) — first: {outlet} {time}"),
 
     # --- 定制页 ---
-    "setup_title": ("🎯 定制我的监控", "🎯 Customize My Monitor"),
-    "setup_caption": ("三步:选区域 → 选条线 → 选口径。本页不抓取;你的配置只存在生成的链接里,"
+    "setup_title": ("🎯 选条线", "🎯 Pick your beats"),
+    "setup_caption": ("选你跑的条线(可多选),生成你的专属监控页。本页不抓取;你的配置只存在生成的链接里,"
                       "**不写入任何服务器文件** —— 把链接加书签就是保存,发给同事就是分享。",
-                      "Three steps: regions → beats → source types. Nothing is fetched here; your "
-                      "config lives **only in the generated link** — bookmark it to save, share it to share."),
-    "setup_back": ("[✕ 返回监测台](./{ls0})", "[✕ Back to monitor](./{ls0})"),
-    "step_region": ("① 区域", "① Regions"),
-    "region_multi": ("区域(可多选)", "Regions (multi-select)"),
-    "region_sub": ("细分(可选;选大档已自动包含,单选细分 = 只看该方向)",
-                   "Sub-regions (optional; parent already includes them — select alone to narrow)"),
-    "region_note": ("其余区域档(欧洲内部/中国×全球…)供给矩阵尚未实测,后续版本开放。",
-                    "Other region tiers (intra-EU / China×Global…) ship after supply testing."),
-    "step_beats": ("② 领域", "② Beats"),
+                      "Pick the beats you cover (multi-select) to get your own monitor page. Nothing is "
+                      "fetched here; your config lives **only in the generated link** — bookmark it to save, "
+                      "share it to share."),
+    "back_to_mine": ("[✕ 返回我的监控](?profile={code}{ls})", "[✕ Back to my monitor](?profile={code}{ls})"),
+    "desk_link": ("找原来的中欧监测台?→ [中欧监测台](?desk=cn-eu{ls})",
+                  "Looking for the original China–EU desk? → [China–EU desk](?desk=cn-eu{ls})"),
     "fallback_badge": ("0→兜底", "0→fallback"),
-    "fallback_note": ("⚠️ 标「0→兜底」的条线在所选区域暂无专线源,内容将来自综合源按词表筛出,"
+    "fallback_note": ("⚠️ 标「0→兜底」的条线暂无专线源,内容将来自综合源按词表筛出,"
                       "命中偏少属正常 —— 不是坏了,是诚实。",
-                      "⚠️ Beats marked “0→fallback” have no dedicated sources for the selected "
-                      "regions; items come from general feeds via keyword matching. Fewer hits is "
-                      "expected — honest, not broken."),
-    "step_types": ("③ 口径", "③ Source types"),
-    "types_label": ("领域专线(可多选)", "Beat-dedicated (multi-select)"),
+                      "⚠️ Beats marked “0→fallback” have no dedicated sources yet; items come from "
+                      "general feeds via keyword matching. Fewer hits is expected — honest, not broken."),
+    "advanced": ("⚙️ 高级选项:关键词、关注实体、背景快讯", "⚙️ Advanced: keywords, watchlist, background wires"),
     "bg_toggle": ("背景快讯(主流媒体 + 通讯社)", "Background wires (mainstream + newswires)"),
-    "bg_help": ("背景层**跟随你选的区域**,不跟条线:勾了「中欧」就会包含德法/欧盟媒体的综合报道;"
-                "只勾「中国国内」则是财新/财联社/央视等中文快讯。只想看条线专线就关掉本开关。",
-                "The background layer **follows your regions**, not beats: with China–EU selected it "
-                "includes German/French/EU outlets; China-domestic only gives Caixin/CLS/CCTV wires. "
-                "Turn it off to see dedicated beat sources only."),
+    "bg_help": ("背景层跟随所选条线:选了国内条线是财新/澎湃/财联社等综合快讯;选了「中欧」「中美」"
+                "会包含对应外媒的综合报道。只想看条线专线就关掉本开关。",
+                "The background layer follows your beats: domestic beats bring Caixin/The Paper/CLS "
+                "general wires; China–EU / China–US add the matching foreign outlets. Turn it off to "
+                "see dedicated beat sources only."),
     "kw_label": ("一定不能漏的关键词(逗号分隔,≤12,选填)",
                  "Must-not-miss keywords (comma-separated, ≤12, optional)"),
     "kw_ph": ("稀土, Nexperia, 中欧班列, 集采",
@@ -103,9 +97,9 @@ _TR: dict[str, tuple[str, str]] = {
                   "Watchlist entities: companies/orgs/people (comma-separated, ≤20; hits go to ⚡Top)"),
     "ent_ph": ("宁德时代, 万科, BioNTech, 商务部",
                "CATL, Vanke, BioNTech, MOFCOM"),
-    "need_beat": ("至少勾选一个领域。", "Pick at least one beat."),
-    "your_config": ("**📋 你的配置:{r} 区域 × {b} 条线 × {t} 类口径 → 专线 {sp} 源 · 背景 {bg} 源**",
-                    "**📋 Your config: {r} regions × {b} beats × {t} source types → {sp} dedicated · {bg} background**"),
+    "need_beat": ("至少选一条线。", "Pick at least one beat."),
+    "your_config": ("**📋 你的配置:{b} 条线 → 专线 {sp} 源 · 背景 {bg} 源**",
+                    "**📋 Your config: {b} beats → {sp} dedicated · {bg} background**"),
     "open_monitor": ("### [🚀 打开我的监控页](?profile={code}{ls})",
                      "### [🚀 Open my monitor](?profile={code}{ls})"),
     "bookmark_hint": ("↑ 打开后**把地址栏链接加书签** —— 书签就是你的配置。换电脑用下面的备份恢复。",
@@ -118,6 +112,8 @@ _TR: dict[str, tuple[str, str]] = {
 
     # --- p3 配置码模式(无档案名,用「我的条线」作显示标签) ---
     "my_beats": ("我的条线", "My beats"),
+    "migrated_link": ("[🔖 打开新链接并加书签](?profile={code}{ls}) —— 旧链接仍能用,新链接打开更快、不再提示",
+                      "[🔖 Open the new link and bookmark it](?profile={code}{ls}) — the old link still works"),
     "p3_msg": ("我的条线:{n} 个板块 · 专线 {sp} 源 · 背景 {bg} 源",
                "My beats: {n} sections · {sp} dedicated · {bg} background"),
 
@@ -176,11 +172,9 @@ STYPE_EN = {
     "gov": "🏛️ Official", "mainstream": "📰 Mainstream", "industry": "🏭 Trade media",
     "wechat-mirror": "📱 WeChat mirrors", "wires": "🌐 Newswires", "thinktank": "🎓 Think tanks",
 }
-REGION_EN = {"cn": "🇨🇳 China domestic", "cn-eu": "🤝 China–EU", "cn-us": "🇺🇸 China–US"}
-GROUP_EN = {"宏观与金融": "Macro & Finance", "地缘与安全": "Geopolitics & Security",
-            "产业与科技": "Industry & Tech", "民生与社会": "Society & Livelihood",
+GROUP_EN = {"宏观经济": "Macroeconomy", "金融": "Finance", "产业": "Industry",
+            "政经与外交": "Politics & Diplomacy", "社会": "Society", "国际": "International",
             "其他": "Other"}
-SUB_REGION_EN = {"cn-de": "🇩🇪 China–DE", "cn-fr": "🇫🇷 China–FR", "cn-hk": "🇭🇰 Hong Kong"}
 
 
 def init() -> None:

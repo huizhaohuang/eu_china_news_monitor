@@ -1,13 +1,13 @@
 """
 News Monitor —— 中欧起家、现服务整个多条线 desk 的新闻监测台
 ============================================================
-一套部署,两种用法:
+一套部署,几种入口:
 
-  不带参数         默认监测台(中欧地缘政治+产经):71 源 / 9 个主题 tab,行为被
-                   黄金基线测试逐字锁死(tests/test_baseline.py)。
-  ?setup=1         三层筛选流(区域 → 领域 → 口径),记者 60 秒配出专属监控页。
-  ?profile=p3.xxx  个性化页。配置全在 URL 里(≤600 字符),加书签即保存、
-                   发链接即分享,服务端零落盘(公私边界见 README)。
+  不带参数         选条线页(两级条线多选,零抓取),生成个人监控页链接。?setup=1 同此页。
+  ?profile=p4.xxx  个人监控页。配置全在 URL 里(≤600 字符),加书签即保存、
+                   发链接即分享,服务端零落盘(公私边界见 README)。旧版 p3 码自动迁移。
+  ?desk=cn-eu      原中欧默认监测台:71 源 / 9 个主题 tab,行为被黄金基线与
+                   默认台快照测试锁死(tests/test_baseline.py、tests/test_desk_snapshot.py)。
   ?lang=en         英文 UI(只翻界面,不动新闻内容)。
 
 数据资产(均在仓库,与本文件解耦)
@@ -1534,18 +1534,24 @@ if _qp := st.query_params.get("profile"):
             _p3_notices = []
         else:
             P3_CODE = _qp
+            if not _qp.startswith(_pc.PREFIX):      # 旧版码已迁移:给出新链接,方便更新书签
+                _p3_notices.append(i18n.t("migrated_link", code=_pc.encode(_p3_cfg), ls=i18n.lang_suffix()))
             _p3_sources, _p3_msg = apply_packs_config(_p3_cfg)
     else:
         _ok, _pmsg = apply_profile(_qp)
         if not _ok:
             _profile_err = _pmsg
 
-# --- 定制屏(?setup=1):三层筛选流,零抓取;带 profile 码进入则预填当前选择 ---
-if st.query_params.get("setup"):
+# --- 路由:个人页 / 目录档案 / 原中欧默认台(?desk=cn-eu);其余一律进选条线页 ---
+DESK = st.query_params.get("desk") == "cn-eu"
+_named_profile = bool(_qp) and not P3_CODE and not re.match(r"^p\d+\.", _qp)   # ?profile=名字:默认台档案
+
+# --- 选条线页(首页 / ?setup=1):零抓取;带 profile 码进入则预填当前选择 ---
+if st.query_params.get("setup") or not (P3_CODE or _named_profile or DESK):
     import beat_packs as _bp
     import profile_code as _pc
     _pf = _pc.decode(P3_CODE)[0] if P3_CODE else None
-    _bp.render_setup(prefill=_pf, notices=_p3_notices)
+    _bp.render_setup(prefill=_pf, notices=_p3_notices, code=P3_CODE, error=_profile_err)
     st.stop()
 
 # 同一会话内切换档案 → 重载信源与 🆕 基线(否则沿用上一档案的内存数据)
@@ -1601,6 +1607,7 @@ with st.sidebar:
                 st.query_params["profile"] = _want
             else:
                 st.query_params.pop("profile", None)
+                st.query_params["desk"] = "cn-eu"     # 首页已是选条线页:切回默认档案要显式进默认台
             st.rerun()
     hours = st.slider(i18n.t("hours"), 6, 72, 24, step=6)
     if P3_CODE:
