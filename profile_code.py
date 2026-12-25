@@ -38,8 +38,10 @@ DOMAINS = {
     "health", "education", "shipping-logistics", "diplomacy",
     # P0 补充(2026-08-08 用户点名:金融/财政;消费→互联网)
     "finance-markets", "fiscal", "platforms",
+    # P2 恢复(2026-12-25:消费撤销并入互联网的别名;地产由预留转正)
+    "consumer", "real-estate",
     # P1 预留
-    "real-estate", "commodities", "defense", "climate", "oil-power",
+    "commodities", "defense", "climate", "oil-power",
 }
 
 SOURCE_TYPES = {"gov", "wechat-mirror", "industry", "thinktank"}
@@ -48,7 +50,7 @@ SOURCE_TYPES = {"gov", "wechat-mirror", "industry", "thinktank"}
 # 解码时静默换新并给出人话提示,绝不因死 id 整码作废。
 ALIASES: dict[str, str | None] = {
     "espionage": None,          # 间谍线 2026-08-08 按用户裁定移除
-    "consumer": "platforms",    # 消费线 2026-08-08 按用户裁定并入互联网
+    # consumer→platforms(2026-08-08 并入互联网)已于 2026-12-25 撤销:消费恢复为独立条线
 }
 
 # 压缩层内的短 token(仅为码长服务;对外 API 始终用完整 id)。
