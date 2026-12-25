@@ -191,7 +191,8 @@ def test_p1_5_old_p3_bookmark_still_opens(net, make_ns):
     assert "我的条线" in at.title[0].value
     ns = make_ns()
     cfg, notices = profile_code.decode(OLD_BOOKMARK)
-    assert cfg is not None and not notices
+    assert cfg is not None and notices[0].startswith("此链接来自旧版条线体系")   # P2 起旧码会迁移
+    assert any(i.value.startswith("此链接来自旧版条线体系") for i in at.sidebar.info)
     ns["apply_packs_config"](cfg)
     expected = ["⚡"] + [f"{c['emoji']} {c['zh']}" for c in ns["CATEGORIES"]]
     got = [re.sub(r" \d+$", "", t.label) for t in at.tabs]

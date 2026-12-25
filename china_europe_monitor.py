@@ -1534,6 +1534,8 @@ if _qp := st.query_params.get("profile"):
             _p3_notices = []
         else:
             P3_CODE = _qp
+            if not _qp.startswith(_pc.PREFIX):      # 旧版码已迁移:给出新链接,方便更新书签
+                _p3_notices.append(i18n.t("migrated_link", code=_pc.encode(_p3_cfg), ls=i18n.lang_suffix()))
             _p3_sources, _p3_msg = apply_packs_config(_p3_cfg)
     else:
         _ok, _pmsg = apply_profile(_qp)

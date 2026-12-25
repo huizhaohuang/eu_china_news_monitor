@@ -118,6 +118,8 @@ _TR: dict[str, tuple[str, str]] = {
 
     # --- p3 配置码模式(无档案名,用「我的条线」作显示标签) ---
     "my_beats": ("我的条线", "My beats"),
+    "migrated_link": ("[🔖 打开新链接并加书签](?profile={code}{ls}) —— 旧链接仍能用,新链接打开更快、不再提示",
+                      "[🔖 Open the new link and bookmark it](?profile={code}{ls}) — the old link still works"),
     "p3_msg": ("我的条线:{n} 个板块 · 专线 {sp} 源 · 背景 {bg} 源",
                "My beats: {n} sections · {sp} dedicated · {bg} background"),
 

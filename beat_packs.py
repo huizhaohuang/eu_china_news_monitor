@@ -91,15 +91,10 @@ def resolve(cfg: dict) -> tuple[list[dict], list[dict], dict]:
     intl = {r for b in domains & set(INTL_BEATS) for r in INTL_BEATS[b]}
     plain = domains - set(INTL_BEATS)
     types = set(cfg.get("source_types", [])) & set(SPECIALIST_TYPES) or set(SPECIALIST_TYPES)
-    if "regions" in cfg:        # 旧式配置(带区域档):沿用区域语义,过渡期保留
-        regions = _selected_regions(cfg["regions"])
-        in_scope = lambda s: _region_ok(s, regions)                            # noqa: E731
-        bg_scope = lambda s: in_scope(s) or s["region"] in intl                # noqa: E731
-    else:                       # 新体系:普通条线取国内 + 跨区域
-        in_scope = lambda s: s["region"] in DOMESTIC_REGIONS                   # noqa: E731
-        # 背景层范围:跨区域始终在;选了普通条线加国内;选了国际条线加对应区域
-        bg_scope = lambda s: (s["region"] in intl                              # noqa: E731
-                              or (in_scope(s) if plain else s["region"] == "cross"))
+    # 普通条线取国内 + 跨区域;背景层:跨区域始终在,选了普通条线加国内,选了国际条线加对应区域
+    in_scope = lambda s: s["region"] in DOMESTIC_REGIONS                       # noqa: E731
+    bg_scope = lambda s: (s["region"] in intl                                  # noqa: E731
+                          or (in_scope(s) if plain else s["region"] == "cross"))
 
     specialist: list[dict] = []
     background: list[dict] = []

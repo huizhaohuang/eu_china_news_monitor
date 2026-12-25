@@ -131,3 +131,63 @@ def test_p2_3_page_opens_with_beat_tab(net, beat):
     labels = [t.label for t in at.tabs]
     assert any(l.startswith(f"{p['emoji']} {p['zh']} ") for l in labels), labels
     assert net.total > 0
+
+
+# ---------------------------------------------------------------- P2-4 旧 p3 码迁移(方案 A「叠加」)
+
+# 2026-12-25 按旧编码器格式生成后写死(第一个即 P1 的旧书签,与旧 encode 输出逐字相同)
+LEGACY = {
+    "only_cn_eu": "p3.eNqrVipTsjLWUSpSsopWSlWK1VFKAbFSMpV0lEpKQPxiED8dxEpKV7IyqAUARhQM7w",
+    "only_domestic": "p3.eNqrVipTsjLWUSpSsopWSlaK1VFKAbOSlHSUchOVYmsBjsIIqA",
+    "with_consumer": "p3.eNqrVipTsjLWUSpSsopWSlaK1VFKAbPylXSU8sqUYmsBj5AIyw",
+    "sub_region_cn_de": "p3.eNqrVipTsjLWUSpSsopWSlGK1QESQFZSopKOUl4ZiF8M4mcCuSVKsbUAHqAMIw",
+    "removed_beat": "p3.eNqrVipTsjLWUSpSsopWSlbSUSpVitVRSgHxUosLMvPzEtNTgaLFqSDh7HKQ-PMVDU_nzFeKrQUAAQMTRA",
+}
+EXPECTED = {  # (条线集合, 背景快讯, 关键词, 提示里必须出现的片段)
+    "only_cn_eu": ({"diplomacy", "trade-tariff", "china-eu"}, False, [], ["区域「中欧」→ 条线「中欧」", "口径"]),
+    "only_domestic": ({"macro", "central-bank"}, True, [], ["区域「中国国内」→ 已是默认范围"]),
+    "with_consumer": ({"consumer", "nev"}, True, [], ["区域「中国国内」"]),
+    "sub_region_cn_de": ({"nev", "battery", "china-eu"}, True, [], ["区域「中德」→ 条线「中欧」", "口径"]),
+    "removed_beat": ({"semiconductor", "china-us"}, True, ["稀土"], ["区域「中美」→ 条线「中美」", "espionage"]),
+}
+
+
+@pytest.mark.parametrize("name", list(LEGACY))
+def test_p2_4_legacy_code_decodes_per_rule_a(name):
+    beats, bg, kw, must = EXPECTED[name]
+    cfg, notes = pc.decode(LEGACY[name])
+    assert cfg is not None
+    assert set(cfg["domains"]) == beats and len(cfg["domains"]) == len(beats)
+    assert cfg["background"] is bg and cfg["keywords"] == kw
+    assert set(cfg) == {"domains", "background", "keywords", "entities"}       # 区域、口径都不再出现
+    assert notes[0].startswith("此链接来自旧版条线体系,配置已按新条线自动转换")
+    for frag in must:
+        assert any(frag in n for n in notes), (frag, notes)
+    if name == "with_consumer":
+        assert not any("并入" in n for n in notes)
+
+
+def test_p2_4_legacy_code_without_regions_gets_both_intl_beats():
+    cfg, notes = pc.decode(legacy_code({"v": 3, "d": ["ma"]}))
+    assert cfg["domains"] == ["macro", "china-eu", "china-us"]
+    assert "未限定区域" in notes[0]
+
+
+@pytest.mark.parametrize("name", list(LEGACY))
+def test_p2_4_legacy_code_page_opens(net, make_ns, name):
+    import re
+    at = run_page(p3=False, profile=LEGACY[name])
+    assert "我的条线" in at.title[0].value
+    cfg, _ = pc.decode(LEGACY[name])
+    ns = make_ns()
+    ns["apply_packs_config"](cfg)
+    want = [f"{c['emoji']} {c['zh']}" for c in ns["CATEGORIES"]]
+    got = [re.sub(r" \d+$", "", t.label) for t in at.tabs]
+    assert got[0].startswith("⚡") and got[1:-1] == want and got[-1].startswith("📋"), got
+    infos = [i.value for i in at.sidebar.info]
+    assert any(v.startswith("此链接来自旧版条线体系") for v in infos), infos
+    link = next(v for v in infos if "?profile=p4." in v)                       # 附新链接,方便更新书签
+    new_code = re.search(r"\?profile=(p4\.[\w-]+)", link).group(1)
+    new_cfg = pc.decode(new_code)[0]
+    assert set(new_cfg.pop("domains")) == set(cfg["domains"])
+    assert new_cfg == {k: v for k, v in cfg.items() if k != "domains"}

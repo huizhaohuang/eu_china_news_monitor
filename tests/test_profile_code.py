@@ -1,4 +1,4 @@
-"""p3 配置码编解码测试:往返一致、长度预算、损坏兜底、条线沿革映射。"""
+"""配置码编解码测试:往返一致、长度预算、损坏兜底、条线沿革映射、旧 p3 码迁移。"""
 
 import sys
 from pathlib import Path
@@ -9,16 +9,20 @@ import profile_code as pc
 
 
 def test_roundtrip_basic():
-    cfg = {"regions": ["cn-eu"], "domains": ["trade-tariff", "diplomacy"],
-           "source_types": ["gov", "thinktank"]}
+    cfg = {"domains": ["trade-tariff", "diplomacy", "china-eu"]}
     code = pc.encode(cfg)
-    assert code.startswith("p3.")
+    assert code.startswith("p4.")
     out, warns = pc.decode(code)
     assert warns == []
-    assert out["regions"] == ["cn-eu"]
-    assert set(out["domains"]) == {"trade-tariff", "diplomacy"}
-    assert set(out["source_types"]) == {"gov", "thinktank"}
+    assert set(out["domains"]) == {"trade-tariff", "diplomacy", "china-eu"}
     assert out["background"] is True
+    assert "regions" not in out and "source_types" not in out
+
+
+def test_encode_ignores_retired_layers():
+    """区域、口径两层已取消:即便传入也不进码。"""
+    assert pc.encode({"domains": ["macro"], "regions": ["cn-eu"], "source_types": ["gov"]}) \
+        == pc.encode({"domains": ["macro"]})
 
 
 def test_full_config_under_600_chars():
@@ -47,8 +51,7 @@ def test_full_config_under_600_chars():
 def test_empty_config():
     out, warns = pc.decode(pc.encode({}))
     assert warns == []
-    assert out == {"regions": [], "domains": [], "source_types": [],
-                   "background": True, "keywords": [], "entities": []}
+    assert out == {"domains": [], "background": True, "keywords": [], "entities": []}
 
 
 def test_truncation_caps():
@@ -74,9 +77,9 @@ def test_truncated_code_fails_gracefully():
 
 def test_wrong_version_rejected():
     code = pc.encode({"regions": ["cn"]})
-    out, warns = pc.decode("p4." + code[3:])
+    out, warns = pc.decode("p5." + code[3:])
     assert out is None
-    assert "p4" in warns[0]
+    assert "p5" in warns[0]
 
 
 def test_garbage_inputs():
@@ -94,7 +97,7 @@ def test_tombstone_espionage_removed_with_notice():
     code = "p3." + base64.urlsafe_b64encode(zlib.compress(raw)).decode().rstrip("=")
     out, warns = pc.decode(code)
     assert out is not None
-    assert out["domains"] == ["diplomacy"]
+    assert out["domains"] == ["diplomacy", "china-eu"]          # 旧区域「中欧」→ 中欧条线
     assert any("espionage" in w and "移除" in w for w in warns)
 
 
@@ -104,5 +107,5 @@ def test_unknown_domain_dropped_with_notice():
     raw = json.dumps(obj, separators=(",", ":")).encode()
     code = "p3." + base64.urlsafe_b64encode(zlib.compress(raw)).decode().rstrip("=")
     out, warns = pc.decode(code)
-    assert out["domains"] == ["macro"]
+    assert out["domains"] == ["macro", "china-eu", "china-us"]  # 旧码未选区域 = 全部 → 两条国际线都加
     assert any("no-such-beat" in w for w in warns)
