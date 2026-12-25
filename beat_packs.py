@@ -177,9 +177,9 @@ def _terms(text: str | None) -> list[str]:
 
 
 def render_setup(prefill: dict | None = None, notices: list[str] | None = None,
-                 code: str | None = None) -> None:
+                 code: str | None = None, error: str | None = None) -> None:
     """选条线页(首页 / ?setup=1)。一步:两级条线多选;高级选项收关键词、关注实体、背景快讯。
-    code = 带配置码进入时的原码(给"返回我的监控"链接)。"""
+    code = 带配置码进入时的原码(给"返回我的监控"链接);error = 配置码解不开时的原因。"""
     packs = load_packs()
     groups = _group_of(packs)
     en = i18n.is_en()
@@ -189,6 +189,8 @@ def render_setup(prefill: dict | None = None, notices: list[str] | None = None,
     if code:
         st.markdown(i18n.t("back_to_mine", code=code, ls=ls))
     i18n.render_toggle()
+    if error:
+        st.error(error)
     for n in notices or []:
         st.info(n)
 

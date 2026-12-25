@@ -204,7 +204,7 @@ GROUPS = {
     "社会": ["education", "health"],
     "国际": ["china-eu", "china-us"],
 }
-PICKER_QP = {"setup": "1"}            # C5 起首页即选条线页,改为 {}
+PICKER_QP: dict[str, str] = {}        # 首页即选条线页(?setup=1 同页,另测)
 
 
 def picker(net=None, **qp):
@@ -248,7 +248,7 @@ def test_p2_2_picker_has_no_region_or_source_type_step(net):
 
 def test_p2_2_prefill_from_code(net):
     code = pc.encode({"domains": ["consumer", "china-us"], "keywords": ["茅台"]})
-    at = picker(profile=code)
+    at = picker(setup="1", profile=code)                                   # 个人页侧栏"调整我的监控"入口
     vals = {b.label: list(b.value) for b in beat_pills(at)}
     assert vals["产业"] == ["consumer"] and vals["国际"] == ["china-us"]
     assert at.text_input(key="bp_kw").value == "茅台"
@@ -269,3 +269,22 @@ def test_p2_1_pick_two_beats_then_open_page(net):
     labels = [re.sub(r" \d+$", "", t.label) for t in page.tabs]
     assert "我的条线" in page.title[0].value
     assert labels[1:3] == ["🏦 央行", "🏥 医疗"], labels                   # tab 按两级条线表顺序
+
+
+# ---------------------------------------------------------------- 首页路由(任务 6)
+
+@pytest.mark.parametrize("qp", [{}, {"lang": "zh"}, {"debug": "1"}, {"desk": "nope"}, {"setup": "1"}],
+                         ids=["bare", "lang", "debug", "unknown_desk", "setup"])
+def test_p2_1_landing_is_beat_picker(net, qp):
+    at = picker(**qp)
+    assert "选条线" in at.title[0].value
+    assert [b.label for b in beat_pills(at)] == list(GROUPS)
+    assert not at.tabs and net.total == 0                                 # 不再落到中欧默认台抓取
+    assert any("?desk=cn-eu" in c.value for c in at.caption)              # 原默认台入口
+
+
+def test_desk_route_opens_original_desk(net):
+    at = run_page(p3=False)                                               # run_page 默认台走 ?desk=cn-eu
+    assert at.title[0].value == "📰 News Monitor!"
+    assert [m for m in at.sidebar.multiselect if m.label == "来源类型"]
+    assert net.total > 1

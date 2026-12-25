@@ -21,7 +21,7 @@ import stale_guard
 
 REPO = Path(__file__).resolve().parent.parent
 SNAPSHOT = Path(__file__).with_name("data") / "desk_snapshot.json"
-DESK_QP: dict[str, str] = {}            # 改版前默认台在首页;C5 起改为 {"desk": "cn-eu"}
+DESK_QP: dict[str, str] = {"desk": "cn-eu"}    # 快照生成时(改版前)默认台在首页,参数为空
 
 HEADLINES = [
     "EU and China resume talks on tariffs for Chinese electric vehicles",

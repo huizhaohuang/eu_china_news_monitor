@@ -63,6 +63,8 @@ def run_page(*, p3: bool = True, cfg: dict = P3_CFG, debug: str | None = None, a
     at.secrets["ADMIN_CODE"] = admin
     if p3:
         at.query_params["profile"] = profile_code.encode(cfg)
+    elif "profile" not in qp:
+        at.query_params["desk"] = "cn-eu"                    # P2 起默认台在 ?desk=cn-eu
     if debug is not None:
         at.query_params["debug"] = debug
     for k, v in qp.items():

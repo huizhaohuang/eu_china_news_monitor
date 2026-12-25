@@ -95,6 +95,7 @@ def test_app_boots_and_tab_structure():
     """端到端:真实抓取全部源(约 60-90 秒,需联网)。"""
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(REPO / "china_europe_monitor.py"), default_timeout=120)
+    at.query_params["desk"] = "cn-eu"                        # P2 起默认台在 ?desk=cn-eu
     at.run()
     assert not at.exception, f"应用抛异常: {at.exception}"
     assert at.title and at.title[0].value == "📰 News Monitor!"
