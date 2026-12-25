@@ -1547,7 +1547,7 @@ if st.query_params.get("setup"):
     import beat_packs as _bp
     import profile_code as _pc
     _pf = _pc.decode(P3_CODE)[0] if P3_CODE else None
-    _bp.render_setup(prefill=_pf, notices=_p3_notices)
+    _bp.render_setup(prefill=_pf, notices=_p3_notices, code=P3_CODE)
     st.stop()
 
 # 同一会话内切换档案 → 重载信源与 🆕 基线(否则沿用上一档案的内存数据)

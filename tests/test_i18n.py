@@ -46,9 +46,7 @@ def test_label_dicts_have_english_counterparts(head_ns):
     pairs = [
         ("STYPE_LABELS", head_ns["STYPE_LABELS"], i18n.STYPE_EN),
         ("LANE_LABELS", head_ns["LANE_LABELS"], i18n.LANE_EN),
-        ("TYPE_LABELS", beat_packs.TYPE_LABELS, i18n.STYPE_EN),
-        ("REGION_LABELS", beat_packs.REGION_LABELS, i18n.REGION_EN),
-        ("SUB_REGION_LABELS", beat_packs.SUB_REGION_LABELS, i18n.SUB_REGION_EN),
+        ("packs.group", {p["group"]: 1 for p in beat_packs.load_packs()["packs"]}, i18n.GROUP_EN),
     ]
     missing = {name: sorted(set(zh) - set(en)) for name, zh, en in pairs if set(zh) - set(en)}
     assert not missing, f"缺英文对照: {missing}"

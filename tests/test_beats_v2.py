@@ -191,3 +191,81 @@ def test_p2_4_legacy_code_page_opens(net, make_ns, name):
     new_cfg = pc.decode(new_code)[0]
     assert set(new_cfg.pop("domains")) == set(cfg["domains"])
     assert new_cfg == {k: v for k, v in cfg.items() if k != "domains"}
+
+
+# ---------------------------------------------------------------- 选条线页:一步、两级(P2-1 / P2-2)
+
+GROUPS = {
+    "宏观经济": ["macro", "central-bank", "fiscal"],
+    "金融": ["finance-markets"],
+    "产业": ["nev", "battery", "solar", "semiconductor", "ai", "platforms", "consumer", "real-estate",
+             "shipping-logistics"],
+    "政经与外交": ["diplomacy", "trade-tariff", "export-control"],
+    "社会": ["education", "health"],
+    "国际": ["china-eu", "china-us"],
+}
+PICKER_QP = {"setup": "1"}            # C5 起首页即选条线页,改为 {}
+
+
+def picker(net=None, **qp):
+    from streamlit.testing.v1 import AppTest
+    import digest_push
+    at = AppTest.from_file(str(digest_push.APP), default_timeout=60)
+    at.secrets["ADMIN_CODE"] = ""
+    for k, v in {**PICKER_QP, **qp}.items():
+        at.query_params[k] = v
+    at.run()
+    assert not at.exception, at.exception
+    return at
+
+
+def beat_pills(at):
+    return [b for b in at.button_group if str(b.key).startswith("bp_dom_")]
+
+
+def test_two_level_beat_table_matches_spec():
+    import beat_packs
+    groups = beat_packs._group_of(beat_packs.load_packs())
+    assert {g: [p["id"] for p in ps] for g, ps in groups.items()} == GROUPS
+    assert list(groups) == list(GROUPS)
+
+
+def test_p2_2_picker_has_no_region_or_source_type_step(net):
+    at = picker()
+    assert [b.label for b in beat_pills(at)] == list(GROUPS)              # 一级 = 分组标题
+    assert len(beat_pills(at)) == len(at.button_group) - 1                # 其余只有语言切换
+    texts = ([b.label for b in at.button_group] + [h.value for h in at.subheader]
+             + [m.value for m in at.markdown] + [c.value for c in at.caption]
+             + [e.label for e in at.expander] + [t.label for t in at.toggle] + [t.label for t in at.text_input])
+    for banned in ("① 区域", "区域(可多选)", "细分", "③ 口径", "领域专线", "中国国内", "官方网站"):
+        assert not any(banned in t for t in texts), banned
+    adv = at.expander[0]
+    assert adv.label.startswith("⚙️ 高级选项")
+    assert [t.label for t in adv.toggle] == ["背景快讯(主流媒体 + 通讯社)"]
+    assert len(adv.text_input) == 2                                       # 关键词、关注实体
+    assert net.total == 0                                                 # 选条线页不抓取
+
+
+def test_p2_2_prefill_from_code(net):
+    code = pc.encode({"domains": ["consumer", "china-us"], "keywords": ["茅台"]})
+    at = picker(profile=code)
+    vals = {b.label: list(b.value) for b in beat_pills(at)}
+    assert vals["产业"] == ["consumer"] and vals["国际"] == ["china-us"]
+    assert at.text_input(key="bp_kw").value == "茅台"
+    assert any("?profile=" + code in m.value for m in at.markdown)        # 返回我的监控
+
+
+def test_p2_1_pick_two_beats_then_open_page(net):
+    import re
+    at = picker()
+    assert any("至少选一条线" in w.value for w in at.warning)
+    at.button_group(key="bp_dom_宏观经济").set_value(["central-bank"]).run()
+    at.button_group(key="bp_dom_社会").set_value(["health"]).run()
+    assert not at.exception
+    link = next(m.value for m in at.markdown if "?profile=p4." in m.value)
+    code = re.search(r"\?profile=(p4\.[\w-]+)", link).group(1)
+    assert set(pc.decode(code)[0]["domains"]) == {"central-bank", "health"}
+    page = run_page(p3=False, profile=code)
+    labels = [re.sub(r" \d+$", "", t.label) for t in page.tabs]
+    assert "我的条线" in page.title[0].value
+    assert labels[1:3] == ["🏦 央行", "🏥 医疗"], labels                   # tab 按两级条线表顺序

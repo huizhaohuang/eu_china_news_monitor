@@ -25,7 +25,7 @@ def test_setup_page_renders_without_fetch():
     at.query_params["setup"] = "1"
     at.run()
     assert not at.exception, f"定制页抛异常: {at.exception}"
-    assert at.title and "定制我的监控" in at.title[0].value
+    assert at.title and "选条线" in at.title[0].value
 
 
 @pytest.mark.skipif(os.environ.get("SKIP_E2E") == "1", reason="跳过联网 e2e")
@@ -75,7 +75,7 @@ def test_setup_page_english():
     at.query_params["lang"] = "en"
     at.run()
     assert not at.exception
-    assert at.title and "Customize" in at.title[0].value
+    assert at.title and "Pick your beats" in at.title[0].value
 
 
 @pytest.mark.skipif(os.environ.get("SKIP_E2E") == "1", reason="跳过联网 e2e")
