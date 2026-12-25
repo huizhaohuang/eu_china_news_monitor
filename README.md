@@ -9,11 +9,12 @@ assembles their own monitoring page in ~60 seconds and saves it as a bookmark.
 
 **Live app:** <https://china-eu-monitor.streamlit.app/> · UI in Chinese and English (`?lang=en`)
 
-**Scale (2026-08):** a vetted registry of **415 sources** (283 active) tagged across
-**16 beat packs** × 3 region tiers (China domestic / China–EU / China–US, with
-China–DE / China–FR / Hong Kong sub-tiers) × 6 source types — in Chinese, English,
-German and French, including WeChat-account mirror channels. The default landing page
-is the original China–EU monitor: 71 curated sources, 9 themed tabs, unchanged.
+**Scale (2026-12):** a vetted registry of **438 sources** (307 active) tagged by region ×
+6 source types × beat, feeding **20 beats in 6 groups** (macro, finance, industry,
+politics & diplomacy, society, international) — in Chinese, English, German and French,
+including WeChat-account mirror channels. China–EU and China–US are beats in their own right.
+The landing page is the beat picker; the original China–EU monitor (71 curated sources,
+9 themed tabs) lives unchanged at `?desk=cn-eu`.
 
 ## Quick start
 
@@ -39,15 +40,19 @@ First run creates `sources.json` (source config, editable in the sidebar) and
 | 📮 Feedback | Front-page feedback widget delivering to the maintainer's inbox (Resend / webhook via `st.secrets`) |
 | Relevance gates | European general feeds must mention China; Chinese broad feeds must mention Europe; pre-scoped queries pass through |
 
-## Self-serve customization (`?setup=1`)
+## Self-serve customization (landing page)
 
-Three steps — **regions → beats → source types** — then one click generates a personal
-monitoring page. The entire config lives in the URL (`?profile=p3.<code>`, ≤600 chars):
+One step — **pick your beats** from a two-level list — then one click generates a personal
+monitoring page (keywords, watchlist entities and the background-wires toggle sit under
+"Advanced"). The entire config lives in the URL (`?profile=p4.<code>`, ≤600 chars):
 
 - **bookmark = save, share = share** — nothing is ever written server-side;
-- supply badges are honest: beats with no dedicated sources for your regions say
-  "0→fallback" up front instead of silently under-delivering;
-- old config codes survive beat renames/merges via an alias table (with a notice).
+- source types are not a setup choice: all are on, and every tab filters by type in place;
+- supply badges are honest: beats with no dedicated sources say "0→fallback" up front
+  instead of silently under-delivering;
+- old config codes keep working: beat renames/merges go through an alias table, and
+  pre-2026-12 `p3.` codes are converted to the new beat system on open (with a notice
+  and a fresh link to re-bookmark).
 
 ## Data & privacy
 
