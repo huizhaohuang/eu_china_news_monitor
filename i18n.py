@@ -45,8 +45,9 @@ _TR: dict[str, tuple[str, str]] = {
                     "🕰 stale-news blocked {n} · {v} links verified"),
 
     # --- 主区 ---
-    "summary_caption": ("{groups} 组报道({items} 条)· 过去 {hours}h · 更新于 {ts} Berlin · 缓存 10 分钟",
-                        "{groups} story groups ({items} items) · last {hours}h · updated {ts} Berlin · 10-min cache"),
+    "summary_caption": ("{groups} 组报道({items} 条)· 过去 {hours}h · 更新于 {ts} {tz}",
+                        "{groups} story groups ({items} items) · last {hours}h · updated {ts} {tz}"),
+    "tz_beijing": ("北京时间", "Beijing time"),
     "summary_profile": (" · 档案 {p}", " · profile {p}"),
     "digest_expander": ("📋 早报摘要(Markdown,可直接粘贴)", "📋 Digest (Markdown, copy-ready)"),
     "digest_download": ("⬇️ 下载 .md", "⬇️ Download .md"),
@@ -57,6 +58,8 @@ _TR: dict[str, tuple[str, str]] = {
                   "No breaking-signal or multi-source stories in the last {h}h."),
     "tab_empty": ("该类别暂无报道。可放宽时间窗或检查来源类型筛选。",
                   "No stories in this category. Try a wider time window or check lane filters."),
+    "tab_empty_p3": ("该类别暂无报道。可放宽时间窗,或检查侧栏搜索词。",
+                     "No stories in this category. Try a wider time window or check the sidebar search."),
     "hot_caption": ("突发信号词或 ≥2 家独立媒体同题报道 · 最近 {h}h",
                     "Breaking keywords or ≥2 independent outlets on the same story · last {h}h"),
     "stype_all": ("全部 {n}", "All {n}"),
@@ -120,6 +123,11 @@ _TR: dict[str, tuple[str, str]] = {
 
     # --- 源管理(侧栏) ---
     "sources_header": ("监控源", "Sources"),
+    "src_used": ("本页在用的 {n} 个源", "{n} sources on this page"),
+    "src_group_other": ("其他", "Other"),
+    "src_suggest": ("想加源?用页面上方的 📮 反馈", "Want a source added? Use 📮 Feedback at the top of the page"),
+    "debug_on": ("🛠 维护模式:源管理与抓取状态已开启,改动对所有人生效",
+                 "🛠 Maintenance mode: source management and fetch status on; changes apply to everyone"),
     "add_source": ("➕ 添加监控源", "➕ Add source"),
     "src_name": ("名称", "Name"),
     "src_type": ("类型", "Type"),

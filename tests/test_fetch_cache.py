@@ -221,6 +221,7 @@ def app(net):
                                 "source_types": ["gov"], "background": False})
     at = AppTest.from_file(str(digest_push.APP), default_timeout=60)
     at.query_params["profile"] = code
+    at.query_params["debug"] = "1"                          # 勾选框与 📶 计数只在维护模式出现
     at.run()
     assert not at.exception, at.exception
     assert net.total > 1
