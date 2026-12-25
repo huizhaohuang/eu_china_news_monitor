@@ -40,6 +40,8 @@ DOMAINS = {
     "finance-markets", "fiscal", "platforms",
     # P2 恢复(2026-12-25:消费撤销并入互联网的别名;地产由预留转正)
     "consumer", "real-estate",
+    # P2 新增(2026-12-25):中欧、中美由"区域"改为条线;源 = 注册表对应区域的源
+    "china-eu", "china-us",
     # P1 预留
     "commodities", "defense", "climate", "oil-power",
 }
@@ -65,6 +67,7 @@ _DOMAIN_TOKENS = {
     "diplomacy": "di", "finance-markets": "fm", "fiscal": "fs", "real-estate": "re",
     "commodities": "cm", "defense": "df", "platforms": "pl",
     "climate": "cl", "oil-power": "op",
+    "china-eu": "eu", "china-us": "us",
 }
 _TYPE_TOKENS = {"gov": "g", "wechat-mirror": "w", "industry": "i", "thinktank": "t"}
 _REGION_BACK = {v: k for k, v in _REGION_TOKENS.items()}

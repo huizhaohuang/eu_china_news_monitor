@@ -34,6 +34,17 @@ _REGION_EXPAND = {"cn-eu": {"cn-eu", "cn-de", "cn-fr"}, "cn": {"cn", "cn-hk"},
                   "cn-us": {"cn-us"}}
 
 
+# 国际条线(2026-12-25 由区域改为条线):源 = 注册表里这些区域的全部启用源(中德/中法并入中欧)
+INTL_BEATS = {"china-eu": {"cn-eu", "cn-de", "cn-fr"}, "china-us": {"cn-us"}}
+# 其余条线默认的源范围:国内(香港一直算在国内档里)+ 跨区域
+DOMESTIC_REGIONS = {"cn", "cn-hk", "cross"}
+
+
+def _is_general(src: dict) -> bool:
+    """泛源 = 主流/通讯社里打了 general 的综合流(归背景层,不算任何条线的专线)。"""
+    return "general" in src.get("domains", []) and src["source_type"] in ("mainstream", "wires")
+
+
 def _selected_regions(regions) -> set[str]:
     out: set[str] = set()
     for r in regions or []:
@@ -77,24 +88,33 @@ def resolve(cfg: dict) -> tuple[list[dict], list[dict], dict]:
     (词表规范化 _ntl 由主脚本在换词表时执行)。"""
     registry, packs = load_registry(), load_packs()
     domains = set(cfg.get("domains", []))
-    regions = _selected_regions(cfg.get("regions", []))
+    intl = {r for b in domains & set(INTL_BEATS) for r in INTL_BEATS[b]}
+    plain = domains - set(INTL_BEATS)
     types = set(cfg.get("source_types", [])) & set(SPECIALIST_TYPES) or set(SPECIALIST_TYPES)
+    if "regions" in cfg:        # 旧式配置(带区域档):沿用区域语义,过渡期保留
+        regions = _selected_regions(cfg["regions"])
+        in_scope = lambda s: _region_ok(s, regions)                            # noqa: E731
+        bg_scope = lambda s: in_scope(s) or s["region"] in intl                # noqa: E731
+    else:                       # 新体系:普通条线取国内 + 跨区域
+        in_scope = lambda s: s["region"] in DOMESTIC_REGIONS                   # noqa: E731
+        # 背景层范围:跨区域始终在;选了普通条线加国内;选了国际条线加对应区域
+        bg_scope = lambda s: (s["region"] in intl                              # noqa: E731
+                              or (in_scope(s) if plain else s["region"] == "cross"))
 
     specialist: list[dict] = []
     background: list[dict] = []
     for s in registry["sources"]:
-        if not s.get("enabled", True) or not _region_ok(s, regions):
+        if not s.get("enabled", True):
             continue
         doms = set(s.get("domains", []))
-        is_general = "general" in doms
-        if doms & domains:
-            # 领域专线:所选四类,外加主流/通讯社里的领域分版面(如 NYT·Education)
-            if s["source_type"] in types or (s["source_type"] in ("mainstream", "wires")
-                                             and not is_general):
-                specialist.append(s)
-                continue
-        if cfg.get("background", True) and is_general \
-                and s["source_type"] in ("mainstream", "wires"):
+        is_general = _is_general(s)
+        typed = s["source_type"] in types or s["source_type"] in ("mainstream", "wires")
+        if not is_general and typed and (
+                (in_scope(s) and doms & plain)          # 领域专线(含主流/通讯社的领域分版面)
+                or s["region"] in intl):                # 国际条线:该区域的全部非泛源
+            specialist.append(s)
+            continue
+        if cfg.get("background", True) and is_general and bg_scope(s):
             background.append(s)
 
     seen: set[str] = set()
@@ -131,18 +151,21 @@ def resolve(cfg: dict) -> tuple[list[dict], list[dict], dict]:
     return sources, cats_raw, stats
 
 
-def domain_supply(regions: set[str]) -> dict[str, int]:
-    """每条线在所选区域下的专线源数(供徽章;背景泛源不计,诚实原则)。"""
+def domain_supply(regions: set[str] | None = None) -> dict[str, int]:
+    """每条线的专线源数(供徽章;背景泛源不计,诚实原则)。
+    regions=None 为新体系:普通条线数国内 + 跨区域,国际条线数对应区域的非泛源。"""
     registry = load_registry()
-    regions = _selected_regions(regions)
+    sel = _selected_regions(regions) if regions is not None else None
     counts: dict[str, int] = {}
     for s in registry["sources"]:
-        if not s.get("enabled", True) or not _region_ok(s, regions):
+        if not s.get("enabled", True) or _is_general(s):
             continue
-        doms = set(s.get("domains", []))
-        if "general" in doms and s["source_type"] in ("mainstream", "wires"):
+        for beat, regs in INTL_BEATS.items():
+            if s["region"] in regs:
+                counts[beat] = counts.get(beat, 0) + 1
+        if not (_region_ok(s, sel) if sel is not None else s["region"] in DOMESTIC_REGIONS):
             continue
-        for d in doms:
+        for d in s.get("domains", []):
             counts[d] = counts.get(d, 0) + 1
     return counts
 
