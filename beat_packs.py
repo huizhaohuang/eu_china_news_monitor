@@ -105,6 +105,9 @@ def resolve(cfg: dict) -> tuple[list[dict], list[dict], dict]:
                  "stype": s["source_type"]}  # 口径(tab 内二级筛选用)
         if s["type"] == "gnews" and s.get("gnews_locale"):
             entry["gnews_locale"] = s["gnews_locale"]
+        if s in specialist and s["region"] in intl:  # 国际条线专线源:闸门见主脚本 intl_gate
+            entry["intl"] = next(b for b in sorted(domains & set(INTL_BEATS))
+                                 if s["region"] in INTL_BEATS[b])
         for k in ("outlet", "fallback"):            # 源级媒体名 / 备用地址(见 fetch_one)
             if s.get(k):
                 entry[k] = s[k]
@@ -120,7 +123,10 @@ def resolve(cfg: dict) -> tuple[list[dict], list[dict], dict]:
         if p["id"] in chosen:
             cats_raw.append({"id": p["id"], "emoji": p["emoji"], "zh": p["zh"],
                              "en": p.get("en", p["id"]), "kw": p["kw"],
-                             "entities": p.get("entities", [])})
+                             "entities": p.get("entities", []),
+                             # 中美/中欧的强弱闸门:包内三类词 + 顶层公共部分(中国一方的词、屏蔽词)
+                             **({"gate": {**p["gate"], **packs.get("intl_gate", {})}}
+                                if p.get("gate") else {})})
 
     stats = {"specialist": len(specialist), "background": len(background),
              "total": len(sources)}

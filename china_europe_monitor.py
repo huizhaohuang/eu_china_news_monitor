@@ -653,7 +653,8 @@ def apply_packs_config(cfg: dict) -> tuple[list[dict], str]:
     sources, cats_raw, stats = beat_packs.resolve(cfg)
     n_cats = [dict(id=c["id"], emoji=c.get("emoji", "📌"), zh=c.get("zh", c["id"]),
                    en=c.get("en", c["id"]), kw=_ntl(c.get("kw", [])),
-                   entities=_ntl(c.get("entities", [])))
+                   entities=_ntl(c.get("entities", [])),
+                   **({"gate": _norm_gate(c["gate"])} if c.get("gate") else {}))
               for c in cats_raw]
     CATEGORIES = n_cats
     CAT_BY_ID = {c["id"]: c for c in n_cats}
@@ -727,6 +728,67 @@ def is_breaking(ntitle: str, nfull: str) -> bool:
         if ent in nfull and (ctx is None or any(c in nfull for c in ctx)):
             return True
     return False
+
+
+def _norm_gate(g: dict) -> dict:
+    """packs.json 的 gate(+ 顶层 intl_gate)→ 规范化后的闸门配置。只有中美/中欧两个包带 gate。"""
+    return {"bilateral": _ntl(g.get("bilateral", [])), "actors": _ntl(g.get("actors", [])),
+            "china": CHINA_GATE + _ntl(g.get("china_side_extra", [])),
+            "mask": sorted(_ntl(g.get("text_mask", [])), key=len, reverse=True),
+            "min_outlets": int(g.get("weak_min_outlets", 3))}
+
+
+def intl_gate(cats: list[str], primary: str | None, ntitle: str, nsummary: str,
+              src: dict) -> tuple[list[str], str | None, list[str]]:
+    """中美/中欧收窄(只作用于带 gate 的类;默认台与其他条线原样返回)。
+    逐条线判定,一切判定都在抹掉 text_mask 之后的标题+摘要上做:
+      屏蔽后已无本线任何词 → 去掉;本线专线源 / 双边词 / 中国一方的词 → 强;
+      人物机构词 → 弱(记入返回的 weak,聚类后由 apply_intl_gate 按独立报道数放行);
+      其余(只有地名、议题词)→ 去掉。返回 (cats, primary, weak)。"""
+    if not any(CAT_BY_ID.get(c, {}).get("gate") for c in cats):
+        return cats, primary, []
+    keep: list[str] = []
+    weak: list[str] = []
+    for c in cats:
+        cat = CAT_BY_ID[c]
+        g = cat.get("gate")
+        if not g or src.get("intl") == c:
+            keep.append(c)
+            continue
+        t = ntitle + nsummary
+        for m in g["mask"]:
+            t = t.replace(m, " ")
+        if not any(w in t for w in cat["kw"] + cat["entities"]):
+            continue
+        if any(w in t for w in g["bilateral"]) or any(w in t for w in g["china"]):
+            keep.append(c)
+        elif any(w in t for w in g["actors"]):
+            keep.append(c)
+            weak.append(c)
+    if primary not in keep:
+        primary = min(keep, key=SPECIFICITY.index) if keep else None
+    return keep, primary, weak
+
+
+def apply_intl_gate(clusters: list[dict]) -> list[dict]:
+    """聚类后的第二步:某条国际条线在聚类里只有弱命中时,独立报道数(diversity)
+    达到该线 weak_min_outlets 才保留(记入 weak_cats,不参与 ⚡重点),否则去掉。
+    返回新列表,不改动 fetch_all 缓存里的对象;没有带 gate 的类时原样返回。"""
+    gates = {c["id"]: c["gate"] for c in CATEGORIES if c.get("gate")}
+    if not gates:
+        return clusters
+    out = []
+    for cl in clusters:
+        drop: set[str] = set()
+        weak: set[str] = set()
+        for b, g in gates.items():
+            its = [i for i in cl["items"] if b in i["cats"]]
+            if its and all(b in i.get("intl_weak", ()) for i in its):
+                (weak if cl["diversity"] >= g["min_outlets"] else drop).add(b)
+        if drop or weak:
+            cl = {**cl, "cats": [c for c in cl["cats"] if c not in drop], "weak_cats": weak}
+        out.append(cl)
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -1096,6 +1158,7 @@ def fetch_one(src: dict, hours: int) -> tuple[list[dict], dict]:
             if gate and not any(g in nfull for g in gate):
                 continue
             cats, primary = categorize(ntitle, nsummary)
+            cats, primary, weak = intl_gate(cats, primary, ntitle, nsummary, src)
             items.append({
                 "source": src["name"], "lane": src.get("lane", "custom"),
                 "stype": src.get("stype", ""),  # 口径(p3 模式的注册表源携带;默认源为空)
@@ -1105,6 +1168,7 @@ def fetch_one(src: dict, hours: int) -> tuple[list[dict], dict]:
                 "cats": cats, "primary": primary,
                 "breaking": is_breaking(ntitle, nfull),
                 "tokens": _tokens(title),
+                **({"intl_weak": weak} if weak else {}),  # 只在弱命中时出现(默认台条目结构不变)
             })
         except Exception:  # noqa: BLE001 — 单条畸形数据(如 year>9999 的日期)不拖垮整源/整体抓取
             continue
@@ -1736,6 +1800,7 @@ with st.sidebar:
 
 # --- 抓取 ---
 clusters, health, n_items = fetch_all(json.dumps(st.session_state.sources), hours, TAXONOMY_FP)
+clusters = apply_intl_gate(clusters)  # 中美/中欧:只有弱命中的聚类按独立报道数放行
 
 # --- 源健康状态(放在抓取之后,侧边栏尾部) ---
 with st.sidebar:
@@ -1802,8 +1867,9 @@ BREAKING_WINDOW_H = min(hours, 12)
 _bw_cutoff = datetime.now(timezone.utc) - timedelta(hours=BREAKING_WINDOW_H)
 # p3 模式:⚡重点 必须钉死在所选领域内(c["cats"] 非空 = 命中至少一个所选模块/关注实体)。
 # 否则背景快讯层里任何"两家同题"的稿(体育/社会案件)都会靠 diversity≥2 混进重点。
+# 中美/中欧靠独立报道数放行的弱命中(weak_cats)不算领域条件。
 hot = [c for c in visible if (c["breaking"] or c["diversity"] >= 2) and c["newest"] >= _bw_cutoff
-       and (not P3_CODE or c["cats"])]
+       and (not P3_CODE or set(c["cats"]) - c.get("weak_cats", set()))]
 
 tab_defs: list[tuple[str, list[dict]]] = [(f"{i18n.t('tab_hot')} {len(hot)}", hot)]
 for cat in CATEGORIES:
@@ -1828,7 +1894,9 @@ def render_cluster(cl: dict) -> None:
         if rep.get("stype") in STYPE_LABELS:
             _st = rep["stype"]
             meta += " · " + (i18n.STYPE_EN[_st] if i18n.is_en() else STYPE_LABELS[_st])
-        if cl["diversity"] >= 2:
+        if cl.get("weak_cats"):
+            meta += " · " + i18n.t("intl_weak_tag", n=cl["diversity"])
+        elif cl["diversity"] >= 2:
             meta += " · " + i18n.t("outlets_n", n=cl["diversity"])
         if len(cl["langs"]) >= 2:
             meta += " · " + i18n.t("cross_lang")
