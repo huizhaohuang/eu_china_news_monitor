@@ -286,7 +286,7 @@ def test_beat_packs_resolve_carries_outlet_and_fallback(monkeypatch):
          "filter": "none", "region": "cn", "source_type": "mainstream", "domains": ["general"],
          "tier": "core", "enabled": True}]}
     monkeypatch.setattr(beat_packs, "load_registry", lambda: reg)
-    sources, _, _ = beat_packs.resolve({"regions": ["cn"], "domains": [], "background": True})
+    sources, _, _ = beat_packs.resolve({"domains": ["macro"], "background": True})   # 国内背景层
     by = {s["name"]: s for s in sources}
     assert by["中新社 · 即时新闻"]["outlet"] == "中国新闻网"
     assert by["中新社 · 即时新闻"]["fallback"] == "rsshub:/chinanews"

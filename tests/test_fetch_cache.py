@@ -278,6 +278,7 @@ def test_a5_five_profiles_stay_within_unique_source_count(make_ns, net):
             "background": True, "keywords": [], "entities": []})
         ns["fetch_all"](json.dumps(sources), 24, ns["TAXONOMY_FP"])
         urls = {ns["_source_url"](s, 24) for s in sources if s.get("enabled", True)}
+        urls = {u for u in urls if ".invalid" not in u}    # 未配置的私有实例:按设计不发请求(N1)
         expected |= urls
         naive += len(urls)
     assert naive > 2 * len(expected)                        # 档案确实大量重叠,测试才有意义

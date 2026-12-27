@@ -25,7 +25,7 @@ def test_setup_page_renders_without_fetch():
     at.query_params["setup"] = "1"
     at.run()
     assert not at.exception, f"定制页抛异常: {at.exception}"
-    assert at.title and "定制我的监控" in at.title[0].value
+    assert at.title and "选条线" in at.title[0].value
 
 
 @pytest.mark.skipif(os.environ.get("SKIP_E2E") == "1", reason="跳过联网 e2e")
@@ -75,7 +75,7 @@ def test_setup_page_english():
     at.query_params["lang"] = "en"
     at.run()
     assert not at.exception
-    assert at.title and "Customize" in at.title[0].value
+    assert at.title and "Pick your beats" in at.title[0].value
 
 
 @pytest.mark.skipif(os.environ.get("SKIP_E2E") == "1", reason="跳过联网 e2e")
@@ -95,13 +95,12 @@ def test_english_p3_title_has_no_chinese():
     assert not _re.search(r"[一-鿿]", title), f"英文标题里仍有中文: {title}"
 
 
-@pytest.mark.skipif(os.environ.get("SKIP_E2E") == "1", reason="跳过联网 e2e(坏码回退到默认监测台=全量抓取)")
 def test_bad_p3_code_falls_back_gracefully():
+    """P2 起坏码落回选条线页(零抓取,不再落到默认台全量抓取),错误横幅可见。"""
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_file(APP, default_timeout=180)
+    at = AppTest.from_file(APP, default_timeout=60)
     at.query_params["profile"] = "p3.THIS_IS_GARBAGE"
     at.run()
     assert not at.exception
-    # 落回默认监测台(标题无"我的条线"),错误横幅可见
-    assert at.title and at.title[0].value == "📰 News Monitor!"
+    assert at.title and "选条线" in at.title[0].value
     assert any("配置码" in e.value for e in at.error), "应显示配置码无效提示"

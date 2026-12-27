@@ -1,0 +1,772 @@
+{
+ "cards_by_tab": {
+  "☀️ 能源与光伏 1": [
+   "European solar makers urge Brussels to curb Chinese panel imports"
+  ],
+  "⚖️ 贸易防御与经济安全 3": [
+   "BYD opens battery plant in Hungary amid EU subsidy probe",
+   "China tightens rare earth export controls, German industry warns",
+   "EU and China resume talks on tariffs for Chinese electric vehicles"
+  ],
+  "⚡ 重点 6": [
+   "BYD opens battery plant in Hungary amid EU subsidy probe",
+   "China tightens rare earth export controls, German industry warns",
+   "EU and China resume talks on tariffs for Chinese electric vehicles",
+   "Merz travels to Beijing with Volkswagen and BASF executives",
+   "Nexperia chip dispute escalates between the Netherlands and China",
+   "Wang Yi meets EU foreign policy chief Kallas in Brussels"
+  ],
+  "🇩🇪 德中关系 3": [
+   "Bundesregierung prüft chinesische Beteiligung am Hamburger Hafen",
+   "China tightens rare earth export controls, German industry warns",
+   "Merz travels to Beijing with Volkswagen and BASF executives"
+  ],
+  "🇫🇷 法中关系 1": [
+   "Macron and Xi discuss trade at Elysee meeting"
+  ],
+  "🏛️ 中欧政治外交 2": [
+   "Macron and Xi discuss trade at Elysee meeting",
+   "Wang Yi meets EU foreign policy chief Kallas in Brussels"
+  ],
+  "📊 中国宏观(参考) 1": [
+   "China GDP growth slows as deflation pressure persists"
+  ],
+  "📋 全部 10": [
+   "BYD opens battery plant in Hungary amid EU subsidy probe",
+   "Bundesregierung prüft chinesische Beteiligung am Hamburger Hafen",
+   "China GDP growth slows as deflation pressure persists",
+   "China tightens rare earth export controls, German industry warns",
+   "EU and China resume talks on tariffs for Chinese electric vehicles",
+   "European solar makers urge Brussels to curb Chinese panel imports",
+   "Macron and Xi discuss trade at Elysee meeting",
+   "Merz travels to Beijing with Volkswagen and BASF executives",
+   "Nexperia chip dispute escalates between the Netherlands and China",
+   "Wang Yi meets EU foreign policy chief Kallas in Brussels"
+  ],
+  "🚗 汽车与电池 3": [
+   "BYD opens battery plant in Hungary amid EU subsidy probe",
+   "EU and China resume talks on tariffs for Chinese electric vehicles",
+   "Merz travels to Beijing with Volkswagen and BASF executives"
+  ],
+  "🛡️ 国防与战略原材料 1": [
+   "China tightens rare earth export controls, German industry warns"
+  ],
+  "🤖 半导体+机器人 1": [
+   "Nexperia chip dispute escalates between the Netherlands and China"
+  ]
+ },
+ "lane_options": [
+  "🇩🇪 德国媒体",
+  "🇫🇷 法国媒体",
+  "🇪🇺 欧盟/布鲁塞尔",
+  "🌍 国际媒体/通讯社",
+  "🇨🇳 中方媒体",
+  "🏭 行业垂直",
+  "🏛️ 政府/官方",
+  "🎓 智库",
+  "⭐ 自定义"
+ ],
+ "sources": [
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "Handelsblatt · Schlagzeilen",
+   "type": "rss",
+   "value": "https://feeds.cms.handelsblatt.com/schlagzeilen"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "Handelsblatt · Politik",
+   "type": "rss",
+   "value": "https://feeds.cms.handelsblatt.com/politik"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "Handelsblatt · Unternehmen",
+   "type": "rss",
+   "value": "https://feeds.cms.handelsblatt.com/unternehmen"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "FAZ · Wirtschaft",
+   "type": "rss",
+   "value": "https://www.faz.net/rss/aktuell/wirtschaft/"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "FAZ · Politik",
+   "type": "rss",
+   "value": "https://www.faz.net/rss/aktuell/politik/"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "en",
+   "name": "Spiegel · International (EN)",
+   "type": "rss",
+   "value": "https://www.spiegel.de/international/index.rss"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "Spiegel · Wirtschaft",
+   "type": "rss",
+   "value": "https://www.spiegel.de/wirtschaft/index.rss"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "SZ · Wirtschaft",
+   "type": "rss",
+   "value": "https://rss.sueddeutsche.de/rss/Wirtschaft"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "Die Zeit · Wirtschaft",
+   "type": "rss",
+   "value": "https://newsfeed.zeit.de/wirtschaft/index"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "WiWo · Unternehmen",
+   "type": "rss",
+   "value": "https://www.wiwo.de/contentexport/feed/rss/unternehmen"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "Tagesschau · Wirtschaft",
+   "type": "rss",
+   "value": "https://www.tagesschau.de/wirtschaft/index~rss2.xml"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "n-tv · Wirtschaft",
+   "type": "rss",
+   "value": "https://www.n-tv.de/wirtschaft/rss"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "en",
+   "name": "DW · Business (EN)",
+   "type": "rss",
+   "value": "https://rss.dw.com/xml/rss-en-bus"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "en",
+   "name": "DW · Asia (EN)",
+   "type": "rss",
+   "value": "https://rss.dw.com/rdf/rss-en-asia"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "de-media",
+   "lang": "zh",
+   "name": "DW · 中文",
+   "type": "rss",
+   "value": "https://rss.dw.com/xml/rss-chi-all"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "de-media",
+   "lang": "de",
+   "name": "China.Table (Table.Briefings)",
+   "type": "gnews",
+   "value": "site:table.media (China OR Peking) when:2d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "fr-media",
+   "lang": "fr",
+   "name": "Le Monde · International",
+   "type": "rss",
+   "value": "https://www.lemonde.fr/international/rss_full.xml"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "fr-media",
+   "lang": "fr",
+   "name": "Le Monde · Économie",
+   "type": "rss",
+   "value": "https://www.lemonde.fr/economie/rss_full.xml"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "fr-media",
+   "lang": "fr",
+   "name": "Le Figaro · Économie",
+   "type": "rss",
+   "value": "https://www.lefigaro.fr/rss/figaro_economie.xml"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "fr-media",
+   "lang": "fr",
+   "name": "Le Figaro · International",
+   "type": "rss",
+   "value": "https://www.lefigaro.fr/rss/figaro_international.xml"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "fr-media",
+   "lang": "en",
+   "name": "France 24 (EN)",
+   "type": "rss",
+   "value": "https://www.france24.com/en/rss"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "fr-media",
+   "lang": "fr",
+   "name": "France 24 (FR)",
+   "type": "rss",
+   "value": "https://www.france24.com/fr/rss"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "fr-media",
+   "lang": "en",
+   "name": "RFI (EN)",
+   "type": "rss",
+   "value": "https://www.rfi.fr/en/rss"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "fr-media",
+   "lang": "zh",
+   "name": "RFI · 中文",
+   "type": "rss",
+   "value": "https://www.rfi.fr/cn/rss"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "gnews_locale": "fr",
+   "lane": "fr-media",
+   "lang": "fr",
+   "name": "Les Echos · Chine",
+   "type": "gnews",
+   "value": "site:lesechos.fr (Chine OR chinois OR Pékin) when:2d"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "gnews_locale": "fr",
+   "lane": "fr-media",
+   "lang": "fr",
+   "name": "La Tribune · Chine",
+   "type": "gnews",
+   "value": "site:latribune.fr (Chine OR chinois) when:2d"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "gnews_locale": "fr",
+   "lane": "fr-media",
+   "lang": "fr",
+   "name": "L'Usine Nouvelle · Chine",
+   "type": "gnews",
+   "value": "site:usinenouvelle.com (Chine OR chinois) when:7d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "fr-media",
+   "lang": "en",
+   "name": "兜底 · China×France (全网)",
+   "type": "gnews",
+   "value": "(China OR Chinese) (France OR Paris OR Macron) when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "eu-brussels",
+   "lang": "en",
+   "name": "Politico Europe · China",
+   "type": "gnews",
+   "value": "site:politico.eu (China OR Chinese OR Beijing) when:2d"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "eu-brussels",
+   "lang": "en",
+   "name": "Euractiv · China",
+   "type": "gnews",
+   "value": "site:euractiv.com (China OR Chinese OR Beijing) when:2d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "eu-brussels",
+   "lang": "en",
+   "name": "EUobserver",
+   "type": "rss",
+   "value": "https://euobserver.com/rss"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "gov",
+   "lang": "en",
+   "name": "EU Commission · Press corner",
+   "type": "rss",
+   "value": "https://ec.europa.eu/commission/presscorner/api/rss?language=en"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "gov",
+   "lang": "en",
+   "name": "DG TRADE · 贸易与经济安全",
+   "type": "rss",
+   "value": "https://policy.trade.ec.europa.eu/node/2/rss_en"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "gov",
+   "lang": "en",
+   "name": "European Parliament · Press",
+   "type": "rss",
+   "value": "https://www.europarl.europa.eu/rss/doc/press-releases/en.xml"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "gov",
+   "lang": "en",
+   "name": "Council of the EU (via GNews)",
+   "type": "gnews",
+   "value": "site:consilium.europa.eu (China OR Chinese) when:2d"
+  },
+  {
+   "enabled": false,
+   "filter": "none",
+   "lane": "gov",
+   "lang": "en",
+   "name": "EEAS (via GNews)",
+   "type": "gnews",
+   "value": "site:eeas.europa.eu (China OR Chinese) when:7d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "wires",
+   "lang": "en",
+   "name": "Reuters · China×Europe",
+   "type": "gnews",
+   "value": "site:reuters.com (China OR Chinese) (EU OR Europe OR Germany OR Brussels) when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "wires",
+   "lang": "en",
+   "name": "Bloomberg · China×Europe",
+   "type": "gnews",
+   "value": "site:bloomberg.com (China OR Chinese) (EU OR Europe OR Germany OR Brussels) when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "wires",
+   "lang": "en",
+   "name": "Financial Times · China×Europe",
+   "type": "gnews",
+   "value": "site:ft.com (China OR Chinese) (EU OR Europe OR Germany OR Brussels) when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "wires",
+   "lang": "en",
+   "name": "WSJ · China×Europe",
+   "type": "gnews",
+   "value": "site:wsj.com (China) (EU OR Germany OR Europe) when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "wires",
+   "lang": "en",
+   "name": "Nikkei Asia · China×Europe",
+   "type": "gnews",
+   "value": "site:asia.nikkei.com (China OR Chinese) (Europe OR EU OR Germany OR Netherlands) when:2d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "wires",
+   "lang": "en",
+   "name": "兜底 · China×Germany (全网)",
+   "type": "gnews",
+   "value": "(China OR Chinese) (Germany OR Berlin OR Bundestag OR Merz) when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "wires",
+   "lang": "en",
+   "name": "兜底 · China×EU (全网)",
+   "type": "gnews",
+   "value": "(China OR Chinese) (\"European Union\" OR Brussels OR \"European Commission\") when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "europe",
+   "lane": "cn-media",
+   "lang": "en",
+   "name": "SCMP · China Diplomacy",
+   "type": "rss",
+   "value": "https://www.scmp.com/rss/318199/feed"
+  },
+  {
+   "enabled": true,
+   "filter": "europe",
+   "lane": "cn-media",
+   "lang": "en",
+   "name": "SCMP · China Economy",
+   "type": "rss",
+   "value": "https://www.scmp.com/rss/318421/feed"
+  },
+  {
+   "enabled": true,
+   "filter": "europe",
+   "lane": "cn-media",
+   "lang": "en",
+   "name": "SCMP · Tech",
+   "type": "rss",
+   "value": "https://www.scmp.com/rss/36/feed"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "cn-media",
+   "lang": "en",
+   "name": "Caixin Global (via GNews)",
+   "type": "gnews",
+   "value": "site:caixinglobal.com when:2d"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "cn-media",
+   "lang": "en",
+   "name": "Yicai Global (via GNews)",
+   "type": "gnews",
+   "value": "site:yicaiglobal.com when:2d"
+  },
+  {
+   "enabled": true,
+   "filter": "europe",
+   "lane": "cn-media",
+   "lang": "en",
+   "name": "Global Times · Europe",
+   "type": "gnews",
+   "value": "site:globaltimes.cn (Europe OR EU OR Germany OR Brussels) when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "europe",
+   "lane": "cn-media",
+   "lang": "en",
+   "name": "Xinhua EN · Europe",
+   "type": "gnews",
+   "value": "site:english.news.cn (China OR Chinese) (Europe OR EU OR Germany) when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "gov",
+   "lang": "en",
+   "name": "MOFCOM / 外交部 公告",
+   "type": "gnews",
+   "value": "(site:english.mofcom.gov.cn OR site:mfa.gov.cn) when:7d"
+  },
+  {
+   "enabled": false,
+   "filter": "europe",
+   "lane": "cn-media",
+   "lang": "en",
+   "name": "Sixth Tone",
+   "type": "rss",
+   "value": "https://www.sixthtone.com/rss"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "cn-media",
+   "lang": "zh",
+   "name": "玉渊谭天(公众号)",
+   "type": "rss",
+   "value": "w2r:7325bee8dfef429733bca59a16964a2742cde106"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "industry",
+   "lang": "zh",
+   "name": "半导体行业观察(公众号)",
+   "type": "rss",
+   "value": "w2r:4544b0de32b25dfc1057d34fde08f02505a4db89"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "industry",
+   "lang": "zh",
+   "name": "集微网(公众号)",
+   "type": "rss",
+   "value": "w2r:0b3f10c359e4c799f2c9ce0024ae66b321ec8f5b"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "industry",
+   "lang": "zh",
+   "name": "半导体封测(公众号)",
+   "type": "rss",
+   "value": "w2r:9680d3ed0d5d7da833e6e17a3776e81c7bfa00c2"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "industry",
+   "lang": "zh",
+   "name": "高工人形机器人(公众号)",
+   "type": "rss",
+   "value": "w2r:49062a97ec81be1ad066e1052c4f58819d06af83"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "industry",
+   "lang": "en",
+   "name": "CnEVPost",
+   "type": "rss",
+   "value": "https://cnevpost.com/feed/"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "industry",
+   "lang": "en",
+   "name": "electrive (EN)",
+   "type": "rss",
+   "value": "https://www.electrive.com/feed/"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "industry",
+   "lang": "de",
+   "name": "electrive.net (DE)",
+   "type": "rss",
+   "value": "https://www.electrive.net/feed/"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "industry",
+   "lang": "de",
+   "name": "Automobilwoche",
+   "type": "rss",
+   "value": "https://www.automobilwoche.de/arc/outboundfeeds/rss/?outputType=xml"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "industry",
+   "lang": "en",
+   "name": "pv magazine Global",
+   "type": "rss",
+   "value": "https://www.pv-magazine.com/feed/"
+  },
+  {
+   "enabled": false,
+   "filter": "europe",
+   "lane": "industry",
+   "lang": "en",
+   "name": "CarNewsChina",
+   "type": "rss",
+   "value": "https://carnewschina.com/feed/"
+  },
+  {
+   "enabled": false,
+   "filter": "europe",
+   "lane": "industry",
+   "lang": "en",
+   "name": "Electrek · China",
+   "type": "rss",
+   "value": "https://electrek.co/guides/china/feed/"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "industry",
+   "lang": "en",
+   "name": "芯片 · 中欧半导体 (全网)",
+   "type": "gnews",
+   "value": "(China) (ASML OR semiconductor OR chips OR \"export controls\") (Europe OR Netherlands OR EU OR Germany) when:1d"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "industry",
+   "lang": "en",
+   "name": "电池 · 中企在欧 (全网)",
+   "type": "gnews",
+   "value": "(CATL OR BYD OR Gotion OR \"battery plant\" OR gigafactory) (Europe OR Germany OR Hungary OR EU) when:2d"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "gov",
+   "lang": "de",
+   "name": "Bundesregierung · Presse",
+   "type": "rss",
+   "value": "https://www.bundesregierung.de/service/rss/breg-de/1151244/feed.xml"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "gov",
+   "lang": "en",
+   "name": "Auswärtiges Amt · Press (EN)",
+   "type": "rss",
+   "value": "https://www.auswaertiges-amt.de/static/includes/rss_en/RSS_Pressemitteilungen_Reden.xml"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "gov",
+   "lang": "de",
+   "name": "BMWE · Presse",
+   "type": "rss",
+   "value": "https://www.bundeswirtschaftsministerium.de/SiteGlobals/BMWI/Functions/RSSFeed/DE/RSSFeed-Pressemitteilung.xml"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "gov",
+   "lang": "de",
+   "name": "BMWE · Außenwirtschaft",
+   "type": "rss",
+   "value": "https://www.bundeswirtschaftsministerium.de/SiteGlobals/BMWI/Functions/RSSFeed/DE/RSSFeed-Aussenwirtschaft.xml"
+  },
+  {
+   "enabled": true,
+   "filter": "none",
+   "lane": "thinktank",
+   "lang": "en",
+   "name": "MERICS",
+   "type": "rss",
+   "value": "https://merics.org/en/rss"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "thinktank",
+   "lang": "en",
+   "name": "Bruegel",
+   "type": "rss",
+   "value": "https://www.bruegel.org/rss.xml"
+  },
+  {
+   "enabled": true,
+   "filter": "china",
+   "lane": "thinktank",
+   "lang": "en",
+   "name": "Rhodium Group",
+   "type": "rss",
+   "value": "https://rhg.com/feed/"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "thinktank",
+   "lang": "en",
+   "name": "ECFR",
+   "type": "rss",
+   "value": "https://ecfr.eu/feed/"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "thinktank",
+   "lang": "en",
+   "name": "SWP Berlin (EN)",
+   "type": "rss",
+   "value": "https://www.swp-berlin.org/en/SWPPublications.xml"
+  },
+  {
+   "enabled": false,
+   "filter": "china",
+   "lane": "thinktank",
+   "lang": "en",
+   "name": "CER",
+   "type": "rss",
+   "value": "https://www.cer.eu/rss.xml"
+  }
+ ],
+ "tabs": [
+  "⚡ 重点 6",
+  "🏛️ 中欧政治外交 2",
+  "🇩🇪 德中关系 3",
+  "🇫🇷 法中关系 1",
+  "⚖️ 贸易防御与经济安全 3",
+  "🚗 汽车与电池 3",
+  "☀️ 能源与光伏 1",
+  "🤖 半导体+机器人 1",
+  "🛡️ 国防与战略原材料 1",
+  "📊 中国宏观(参考) 1",
+  "📋 全部 10"
+ ],
+ "title": "📰 News Monitor!"
+}
