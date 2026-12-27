@@ -48,6 +48,20 @@ def test_restored_beat_has_pack_and_sources(make_ns, beat):
     ("万科获深铁新一笔借款", "real-estate", True),
     ("China home prices fall for 30th month", "real-estate", True),
     ("一季度重大项目新开工超千个", "real-estate", False),
+    # 词表修订(2026-12-27):子串误中的反例 + 改写后应命中的正例
+    ("C罗加盟利雅得胜利", "consumer", False),
+    ("美国伊利诺伊州发生枪击事件", "consumer", False),
+    ("After months of bickering, coalition agrees budget", "consumer", False),
+    ("招商银行零售贷款不良率上升", "consumer", False),
+    ("A股三大指数开盘集体上涨", "real-estate", False),
+    ("本周逾500亿元限售股解禁", "real-estate", False),
+    ("又一只公募基金清盘", "real-estate", False),
+    ("Xiaomi YU7 presale orders top 200,000", "real-estate", False),
+    ("蜜雪冰城开放东南亚加盟商招募", "consumer", True),
+    ("伊利股份三季度净利润增长", "consumer", True),
+    ("Kering names new Gucci chief", "consumer", True),
+    ("广州全面取消限售", "real-estate", True),
+    ("恒大被香港法院颁令清盘", "real-estate", True),
 ])
 def test_new_vocab_hits_and_misses(make_ns, title, beat, hit):
     ns = make_ns()
@@ -110,6 +124,25 @@ def test_p2_3_beat_alone_has_sources_and_tab(beat):
     ("Xinjiang cotton ban widens", "diplomacy", True),
     ("Ukraine peace talks: China sends envoy", "diplomacy", True),
     ("Xiaomi unveils new phone", "diplomacy", False),
+    # 词表修订(2026-12-27)
+    ("China's industrial profits rise 5% in November", "china-us", False),
+    ("Australia bans Chinese cameras", "china-us", False),
+    ("China uses AI to track fishing fleets", "china-us", False),
+    ("Airbus China delivers 800th A320", "china-us", False),
+    ("人民币对美元汇率中间价上调35个基点", "china-us", False),
+    ("人民币对欧元汇率小幅走低", "china-eu", False),
+    ("China's exports rose 17.1% in November", "china-eu", False),
+    ("Net profit up 16.1% at CATL", "diplomacy", False),
+    ("MERICS report maps China's subsidies", "diplomacy", False),
+    ("US chip curbs hit Chinese AI firms", "china-us", True),
+    ("US and China agree to extend truce", "china-us", True),
+    ("China, US hold trade talks in Madrid", "china-us", True),
+    ("USTR opens new Section 301 probe", "china-us", True),
+    ("中国对美出口连续三个月下降", "china-us", True),
+    ("美驻华大使庞德伟到任", "china-us", True),
+    ("中国—中东欧国家合作峰会举行", "china-eu", True),
+    ("中国对欧出口增长12%", "china-eu", True),
+    ("Außenminister Wadephul kritisiert Chinapolitik", "china-eu", True),
 ])
 def test_intl_and_diplomacy_vocab(make_ns, title, beat, hit):
     ns = make_ns()

@@ -64,6 +64,7 @@ _TR: dict[str, tuple[str, str]] = {
                     "Breaking keywords or ≥2 independent outlets on the same story · last {h}h"),
     "stype_all": ("全部 {n}", "All {n}"),
     "outlets_n": ("🌐 {n} 家独立报道", "🌐 {n} independent outlets"),
+    "intl_weak_tag": ("对方国内 · {n} 家报道", "Foreign domestic · {n} outlets"),
     "cross_lang": ("跨语言", "cross-language"),
     "related": ("相关报道 ({n}) — 首发: {outlet} {time}", "Related ({n}) — first: {outlet} {time}"),
 
