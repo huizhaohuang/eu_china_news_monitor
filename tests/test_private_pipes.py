@@ -388,7 +388,7 @@ def registry_sources() -> list[dict]:
 def test_registry_private_values_carry_no_host():
     srcs = registry_sources()
     rsshub = [s for s in srcs if s["value"].startswith("rsshub:")]
-    assert len(rsshub) == 6
+    assert len(rsshub) == 12                    # 补源第一批(2026-12-28)前为 6
     assert all(s["value"].startswith("rsshub:/") and s.get("outlet") for s in rsshub)
     for s in srcs:
         if s.get("fallback"):
@@ -408,7 +408,7 @@ def test_n1_page_ok_and_rsshub_sources_shown_failed_when_unconfigured(net):
     at.run()
     assert not at.exception, at.exception
     lines = [c.value for c in at.sidebar.caption if "(RSSHub)" in c.value]
-    assert len(lines) == 6, lines
+    assert len(lines) == 9, lines               # 补源第一批:+央行公开市场公告、财联社加红电报/头条(背景层)
     assert all(l.startswith("🔴") and l.endswith("未配置 RSSHUB_HOST") for l in lines)
     assert not any(".invalid" in u for u in net.calls)
     assert any("chinanews.com.cn/rss/scroll-news.xml" in u for u in net.calls)   # 直连源照常抓
@@ -438,10 +438,10 @@ def test_n3_page_never_shows_host_or_key(net, monkeypatch):
     at.run()
     assert not at.exception, at.exception
     private_calls = [u for u in net.calls if "10.1.2.3" in u]
-    assert len(private_calls) == 6                            # 6 个 rsshub 源确实请求了私有实例
+    assert len(private_calls) == 9                            # 9 个 rsshub 源确实请求了私有实例(补源第一批前为 6)
     codes = [urlparse(u).query.split("code=")[1] for u in private_calls]
     lines = [c.value for c in at.sidebar.caption if "(RSSHub)" in c.value]
-    assert len(lines) == 6 and all(l.endswith("ConnectionError") for l in lines), lines
+    assert len(lines) == 9 and all(l.endswith("ConnectionError") for l in lines), lines
     page = json.dumps([e.value for kind in ("caption", "markdown", "error", "warning", "info", "text")
                        for e in getattr(at, kind)]
                       + [e.value for kind in ("caption", "markdown") for e in getattr(at.sidebar, kind)],

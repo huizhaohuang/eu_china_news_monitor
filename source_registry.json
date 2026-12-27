@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "updated": "2026-12-24",
+ "updated": "2026-12-28",
  "note": "三层筛选流的源注册表;个人配置绝不入此文件(公私边界见 DESIGN.md)",
  "sources": [
   {
@@ -750,7 +750,7 @@
    "lang": "en",
    "gnews_locale": "en",
    "filter": "europe",
-   "region": "cn",
+   "region": "cn-eu",
    "source_type": "mainstream",
    "domains": [
     "general"
@@ -766,7 +766,7 @@
    "lang": "en",
    "gnews_locale": "en",
    "filter": "europe",
-   "region": "cn",
+   "region": "cn-eu",
    "source_type": "mainstream",
    "domains": [
     "general"
@@ -1100,7 +1100,7 @@
    "type": "rss",
    "value": "https://a.jiemian.com/index.php?m=article&a=rss",
    "lang": "zh",
-   "filter": "europe",
+   "filter": "none",
    "region": "cn",
    "source_type": "mainstream",
    "domains": [
@@ -1116,7 +1116,7 @@
    "type": "rss",
    "value": "https://www.chinanews.com.cn/rss/importnews.xml",
    "lang": "zh",
-   "filter": "europe",
+   "filter": "none",
    "region": "cn",
    "source_type": "mainstream",
    "domains": [
@@ -1131,7 +1131,7 @@
    "type": "rss",
    "value": "https://www.chinanews.com.cn/rss/world.xml",
    "lang": "zh",
-   "filter": "europe",
+   "filter": "none",
    "region": "cn",
    "source_type": "mainstream",
    "domains": [
@@ -1147,7 +1147,7 @@
    "value": "https://www.cgtn.com/subscribe/rss/section/world.xml",
    "lang": "en",
    "filter": "europe",
-   "region": "cn",
+   "region": "cn-eu",
    "source_type": "mainstream",
    "domains": [
     "general"
@@ -1639,7 +1639,7 @@
    "value": "https://www.ecb.europa.eu/rss/press.html",
    "lang": "en",
    "filter": "none",
-   "region": "cn-eu",
+   "region": "cross",
    "source_type": "gov",
    "domains": [
     "central-bank",
@@ -1674,7 +1674,7 @@
    "value": "https://www.federalreserve.gov/feeds/press_all.xml",
    "lang": "en",
    "filter": "none",
-   "region": "cn-us",
+   "region": "cross",
    "source_type": "gov",
    "domains": [
     "central-bank",
@@ -1682,7 +1682,7 @@
    ],
    "tier": "extended",
    "origin": "library",
-   "enabled": false
+   "enabled": true
   },
   {
    "name": "BIS · Press releases",
@@ -3856,7 +3856,7 @@
    "region": "cn",
    "source_type": "wires",
    "domains": [
-    "diplomacy"
+    "general"
    ],
    "tier": "core",
    "origin": "expansion",
@@ -5016,7 +5016,9 @@
    "region": "cn",
    "source_type": "gov",
    "domains": [
-    "macro"
+    "macro",
+    "consumer",
+    "real-estate"
    ],
    "tier": "core",
    "origin": "expansion",
@@ -7181,6 +7183,110 @@
    "enabled": true,
    "outlet": "中国人民银行",
    "evidence": "R1 2026-12-24 实测:15 条,与站点新闻发布列表 9/9"
+  },
+  {
+   "name": "外交部 · 发言人表态(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/gov/mfa/wjdt/fyrbt",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "gov",
+   "domains": [
+    "diplomacy"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "外交部",
+   "evidence": "2026-12-28 用户服务器实测:状态 200,35 条"
+  },
+  {
+   "name": "外交部 · 部领导活动(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/gov/mfa/wjdt/wjbxw",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "gov",
+   "domains": [
+    "diplomacy"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "外交部",
+   "evidence": "2026-12-28 用户服务器实测:状态 200,35 条"
+  },
+  {
+   "name": "央行 · 公开市场交易公告(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/gov/pbc/tradeAnnouncement",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "gov",
+   "domains": [
+    "central-bank"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "中国人民银行",
+   "evidence": "2026-12-28 用户服务器实测:状态 200,20 条"
+  },
+  {
+   "name": "财联社 · 加红电报(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/cls/telegraph/red",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "mainstream",
+   "domains": [
+    "general",
+    "finance-markets"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "财联社",
+   "evidence": "2026-12-28 用户服务器实测:状态 200,15 条"
+  },
+  {
+   "name": "财联社 · 头条(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/cls/depth/1000",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "mainstream",
+   "domains": [
+    "general",
+    "finance-markets"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "财联社",
+   "evidence": "2026-12-28 用户服务器实测:状态 200,36 条"
+  },
+  {
+   "name": "财联社 · 地产(RSSHub)",
+   "type": "rss",
+   "value": "rsshub:/cls/depth/1006",
+   "lang": "zh",
+   "filter": "none",
+   "region": "cn",
+   "source_type": "mainstream",
+   "domains": [
+    "real-estate"
+   ],
+   "tier": "core",
+   "origin": "rsshub",
+   "enabled": true,
+   "outlet": "财联社",
+   "evidence": "2026-12-28 用户服务器实测:状态 200,18 条"
   }
  ]
 }
